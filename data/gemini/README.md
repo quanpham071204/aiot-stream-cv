@@ -37,3 +37,24 @@ Kết quả đo bằng code trong repo (`aiot/analyzers`, `aiot/stabilize.py`):
 **Giới hạn:**
 - Clip do AI tạo. "Mắt" là ước lượng của Claude, chưa phải nhãn chuẩn.
 - Ngưỡng `reference` được chọn trên chính clip 1 và 2. Cần thử lại trên video bể thật.
+
+## Clip 5–10: test bọt (29/11/2026)
+
+6 clip tạo thêm bằng prompt thử bọt. Mỗi clip dài 10 s, 1280×720, 24 fps. Trong `docs/demo/5-10_bot_danh_gia.md`, các clip này được đánh số 1–6 theo thứ tự.
+
+| File | Cảnh | Cách đo nên dùng | MAE so với mắt |
+|---|---|---|---|
+| `5_bot_lan_tu_nuoc_sach.mp4` | Nước sạch, rồi bọt trắng/kem trào từ ống lan ra khoảng 1/3 mặt nước | `reference` | 2,5 |
+| `6_nang_choi.mp4` | Vài mảng bọt nhỏ đứng yên, nắng chói từ khoảng 4 s | `reference` | 5,7 (báo sai 7–15 % khi chói) |
+| `7_bot_xam.mp4` | Vân bọt xám có sẵn từ đầu | `colour` | 12,6 (đo dư) |
+| `8_bot_vang_day.mp4` | Bọt vàng nâu dày lan gần kín bể; camera zoom nhẹ | `colour` | 2,8 |
+| `9_suc_khi_bot_kem.mp4` | Nước nâu sạch, rồi vòm sục khí, rồi lưới bọt kem | `reference` | 7,9 (đo thiếu bọt kem) |
+| `10_camera_lia.mp4` | Vòng sục khí; camera lia và zoom 291 px | `colour` | 8,8 |
+
+- `colour` trên bể sạch (clip 5, 6, 9) báo sai 42–47 %. `reference` bỏ qua phần bọt có sẵn lúc khởi động.
+- Vật lạ (6 clip không có vật lạ thật):
+  - Không có bộ lọc trên bọt: 4 sự kiện sai.
+  - Sau khi cắt ống xả ra khỏi vùng và thêm `foam_max`: còn 1 sự kiện sai.
+  - Đổi lại, ở clip 4 bộ lọc làm mất chai trong suốt.
+- Vùng đo của từng clip nằm trong `docs/demo/5-10_vung/clipN.json`: `poly` là mặt nước, `zone` là vùng vật lạ (nếu khác `poly`), `exclude` là các ô loại. Chạy lại bằng `docs/demo/5-10_vung/run_repo2.py`.
+- Video phân tích: `docs/demo/5-10_bot_phan_tich.mp4`. Đây là clip 5–10, nối tiếp là clip 4 để kiểm tra bộ lọc vật lạ.
