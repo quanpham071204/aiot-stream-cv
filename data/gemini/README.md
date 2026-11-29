@@ -38,9 +38,9 @@ Kết quả đo bằng code trong repo (`aiot/analyzers`, `aiot/stabilize.py`):
 - Clip do AI tạo. "Mắt" là ước lượng của Claude, chưa phải nhãn chuẩn.
 - Ngưỡng `reference` được chọn trên chính clip 1 và 2. Cần thử lại trên video bể thật.
 
-## Clip 5–10: test bọt (29/11/2026)
+## Clip 5–12: test bọt (29/11/2026)
 
-6 clip tạo thêm bằng prompt thử bọt. Mỗi clip dài 10 s, 1280×720, 24 fps. Trong `docs/demo/5-10_bot_danh_gia.md`, các clip này được đánh số 1–6 theo thứ tự.
+8 clip tạo thêm bằng prompt thử bọt. Mỗi clip dài 10 s, 1280×720, 24 fps. Trong `docs/demo/5-10_bot_danh_gia.md`, clip 5–10 được đánh số 1–6 theo thứ tự.
 
 | File | Cảnh | Cách đo nên dùng | MAE so với mắt |
 |---|---|---|---|
@@ -50,11 +50,14 @@ Kết quả đo bằng code trong repo (`aiot/analyzers`, `aiot/stabilize.py`):
 | `8_bot_vang_day.mp4` | Bọt vàng nâu dày lan gần kín bể; camera zoom nhẹ | `colour` | 2,8 |
 | `9_suc_khi_bot_kem.mp4` | Nước nâu sạch, rồi vòm sục khí, rồi lưới bọt kem | `reference` | 7,9 (đo thiếu bọt kem) |
 | `10_camera_lia.mp4` | Vòng sục khí; camera lia và zoom 291 px | `colour` | 8,8 |
+| `11_u_am.mp4` | Trời âm u, bọt xám xanh có sẵn từ đầu, trời phản chiếu ở góc trên phải | `colour` | Tổng gần đúng (21 % so với mắt khoảng 20 %), nhưng 9 điểm là trời phản chiếu |
+| `12_khong_bot.mp4` | Không có bọt: gợn sóng, lá trôi, trời và cành cây phản chiếu | `reference` | `reference` 0–0,2 %; `colour` báo sai 36 % |
 
-- `colour` trên bể sạch (clip 5, 6, 9) báo sai 42–47 %. `reference` bỏ qua phần bọt có sẵn lúc khởi động.
+- `colour` trên bể sạch (clip 5, 6, 9, 12) báo sai 36–47 %, chủ yếu do trời phản chiếu. `reference` bỏ qua phần bọt có sẵn lúc khởi động.
 - Vật lạ (6 clip không có vật lạ thật):
   - Không có bộ lọc trên bọt: 4 sự kiện sai.
   - Sau khi cắt ống xả ra khỏi vùng và thêm `foam_max`: còn 1 sự kiện sai.
   - Đổi lại, ở clip 4 bộ lọc làm mất chai trong suốt.
 - Vùng đo của từng clip nằm trong `docs/demo/5-10_vung/clipN.json`: `poly` là mặt nước, `zone` là vùng vật lạ (nếu khác `poly`), `exclude` là các ô loại. Chạy lại bằng `docs/demo/5-10_vung/run_repo2.py`.
 - Video phân tích: `docs/demo/5-10_bot_phan_tich.mp4`. Đây là clip 5–10, nối tiếp là clip 4 để kiểm tra bộ lọc vật lạ.
+- Clip 11 và 12: bản đánh giá `docs/demo/11-12_bot_danh_gia.md`, vùng đo `docs/demo/11-12_vung/`, video `docs/demo/11_u_am_phan_tich.mp4` và `12_khong_bot_phan_tich.mp4`. Không có sự kiện vật lạ nào.
