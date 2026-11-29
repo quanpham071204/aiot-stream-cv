@@ -15,6 +15,13 @@ go in the zone's `classes`; until then the stock COCO `yolov8n.pt` with floating
 ball, bag ...) stands in. With `model.async: true` YOLO runs in its own
 thread, so a slow model never slows down the two analyzers.
 
+The floating-waste model was trained on rivers and calls aeration bursts and foam clumps
+`floating_waste`. A foreign-object zone can drop those with `foam_max: 0.4` and `foam_below_conf: 0.5`:
+a box whose middle half is at least 40 % foam (mask from the source's `foam_coverage` analyzer) is
+ignored when its confidence is below 0.5. Confident boxes are kept, so a real object lying in foam can
+still fire. Keep outlet pipes and other fixed objects out of the zone polygon: the model also calls a
+pipe mouth `floating_waste`.
+
 The JSON fields are listed in [data-contract.md](data-contract.md) (sections *Observation*, *Event
 types* and *Metrics*).
 

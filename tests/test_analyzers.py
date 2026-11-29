@@ -174,7 +174,7 @@ class Alerting(Analyzer):
 def test_pipeline_runs_analyzers_and_isolates_failures():
     p = SourcePipeline(SimpleNamespace(source_id="cam"), NullTracker(), [], store=None,
                        analyzers=[Boom(), FoamCoverage(kernel_px=1), Alerting()])
-    meas, events = p._run_analyzers(frame(WHITE), 0.0, frame(WHITE))
+    meas, events, _ = p._run_analyzers(frame(WHITE), 0.0, frame(WHITE))
     assert meas["boom"]["status"] == "error"                    # error, not a fake 0 %
     assert meas["foam_coverage"]["foam_coverage_pct"] == 100
     assert events == [("overflow", {"zone_id": "z"})]

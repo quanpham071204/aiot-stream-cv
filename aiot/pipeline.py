@@ -141,10 +141,15 @@ class SourcePipeline:
                 continue
             infer_ms = (time.time() - t0) * 1000
 
-            fired = [(rule, ev) for rule in self.rules for ev in rule.update(tracks, pkt.measured_at)]
+            # analyzers first: a zone with foam_max needs this frame's foam mask
+            measurements, analyzer_events, drawn = self._run_analyzers(frame, pkt.measured_at)
+            foam_mask = self._foam_mask(frame) if any(r.foam_max is not None for r in self.rules) else None
+            fired = [(rule, ev) for rule in self.rules
+                     for ev in rule.update(tracks, pkt.measured_at, foam_mask=foam_mask)]
             alert_ids = set().union(*(r.inside_ids for r in self.rules)) if self.rules else set()
             annotated = draw(frame, tracks, [(r.zone_id, r.polygon) for r in self.rules], alert_ids)
-            measurements, analyzer_events = self._run_analyzers(frame, pkt.measured_at, annotated)
+            for a in drawn:
+                a.draw(annotated)
             if self.clips is not None:
                 self.clips.push(annotated, pkt.measured_at)
             for rule, payload in fired:
@@ -183,10 +188,19 @@ class SourcePipeline:
             if "foam_coverage" in measurements:  # flat copy: the field the dashboard reads
                 self.latest_observation["foam_coverage"] = measurements["foam_coverage"]
 
-    def _run_analyzers(self, frame: np.ndarray, t: float, annotated: np.ndarray):
-        """Run every enabled analyzer; a failing one reports status=error (never a fake 0%)."""
+    def _foam_mask(self, frame: np.ndarray) -> Optional[np.ndarray]:
+        for a in self.analyzers:
+            if a.name == "foam_coverage" and getattr(a, "frame_mask", None) is not None:
+                return a.frame_mask(frame.shape)
+        return None
+
+    def _run_analyzers(self, frame: np.ndarray, t: float, annotated: Optional[np.ndarray] = None):
+        """Run every enabled analyzer; a failing one reports status=error (never a fake 0%).
+        Returns measurements, events and the analyzers that succeeded (to draw later); with
+        ``annotated`` they are drawn onto it at once."""
         measurements: dict[str, dict] = {}
         events: list[tuple[str, dict]] = []
+        ok: list[Analyzer] = []
         for a in self.analyzers:
             t0 = time.time()
             try:
@@ -200,8 +214,10 @@ class SourcePipeline:
             if res.measurement is not None:
                 measurements[a.name] = res.measurement
             events.extend((a.event_type or a.name, payload) for payload in res.events)
-            a.draw(annotated)
-        return measurements, events
+            ok.append(a)
+            if annotated is not None:
+                a.draw(annotated)
+        return measurements, events, ok
 
     def _check_health(self) -> None:
         h = self.source.health()

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Iterable, Optional
 
+import numpy as np
+
 from .vision import Track
 
 
@@ -30,11 +32,26 @@ class ZoneIntrusionRule:
     ``event_type`` names what the zone means: ``zone_intrusion`` (a person in a restricted area,
     the default) or ``foreign_object`` (an object detected on the tank surface; the zone is the tank
     and ``classes`` are the foreign-object classes of the model). The logic and payload are the same.
+
+    ``foam_max`` (optional, foreign-object zones): a detection whose inner box (the middle half in
+    each direction) is at least this fraction foam is dropped, but only when its confidence is
+    below ``foam_below_conf``. The floating-waste model was trained on rivers and calls aeration
+    bursts and foam clumps ``floating_waste``; a real object sitting in foam is usually detected
+    with higher confidence, so confident boxes are kept. The foam mask comes from the
+    ``foam_coverage`` analyzer of the same source (``update(..., foam_mask=...)``).
     """
 
     def __init__(self, zone_id: str, polygon: list, min_dwell_s: float = 1.0,
                  lost_timeout_s: float = 2.0, classes: Optional[Iterable[str]] = None,
-                 event_type: str = "zone_intrusion"):
+                 event_type: str = "zone_intrusion", foam_max: Optional[float] = None,
+                 foam_below_conf: float = 0.5):
+        if foam_max is not None and not 0 < foam_max <= 1:
+            raise ValueError(f"zone {zone_id!r}: foam_max must be in (0, 1] (or omitted to turn it off)")
+        if not 0 <= foam_below_conf <= 1:
+            raise ValueError(f"zone {zone_id!r}: foam_below_conf must be in [0, 1]")
+        self.foam_max = foam_max
+        self.foam_below_conf = float(foam_below_conf)
+        self.foam_rejected_ids: set[int] = set()
         if event_type not in EVENT_TYPES:
             raise ValueError(f"zone {zone_id!r}: event_type must be one of {list(EVENT_TYPES)}, got {event_type!r}")
         if polygon is None or len(polygon) < 3:
@@ -48,9 +65,21 @@ class ZoneIntrusionRule:
         self._state: dict[int, dict] = {}
         self.inside_ids: set[int] = set()
 
-    def update(self, tracks: Iterable[Track], t: float) -> list[dict]:
+    def _on_foam(self, tr: Track, foam_mask: np.ndarray) -> bool:
+        x0, y0, x1, y1 = tr.bbox
+        dx, dy = (x1 - x0) / 4, (y1 - y0) / 4
+        h, w = foam_mask.shape[:2]
+        xa, xb = int(max(0, x0 + dx)), int(min(w, x1 - dx))
+        ya, yb = int(max(0, y0 + dy)), int(min(h, y1 - dy))
+        if xb <= xa or yb <= ya:
+            return False
+        return float(foam_mask[ya:yb, xa:xb].mean()) >= self.foam_max
+
+    def update(self, tracks: Iterable[Track], t: float, foam_mask: Optional[np.ndarray] = None) -> list[dict]:
+        """``foam_mask``: boolean foam mask in frame pixels (``FoamCoverage.frame_mask``), used by ``foam_max``."""
         events = []
         self.inside_ids = set()
+        self.foam_rejected_ids = set()
         # Expire before observing returning tracks, including gaps with no rule updates.
         for tid in [k for k, s in self._state.items() if t - s["last_seen"] > self.lost_timeout_s]:
             del self._state[tid]
@@ -58,6 +87,10 @@ class ZoneIntrusionRule:
             if self.classes and tr.cls_name not in self.classes:
                 continue
             if not point_in_polygon(tr.anchor, self.polygon):
+                continue
+            if (self.foam_max is not None and foam_mask is not None and tr.conf < self.foam_below_conf
+                    and self._on_foam(tr, foam_mask)):
+                self.foam_rejected_ids.add(tr.track_id)
                 continue
             self.inside_ids.add(tr.track_id)
             st = self._state.setdefault(tr.track_id, {"entered_at": t, "fired": False})

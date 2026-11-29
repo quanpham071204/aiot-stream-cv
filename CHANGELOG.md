@@ -6,6 +6,8 @@
 - `foam_coverage` `method: reference`: per-pixel comparison with the clean tank (no false foam from sky
   reflections or turbid water); `polygon` (exact water outline) and `exclude` boxes.
 - Camera stabilisation per source (`stabilize:`, `aiot/stabilize.py`); `camera` field in `/observations`.
+- Zone options `foam_max` / `foam_below_conf`: low-confidence foreign-object boxes that are mostly foam are
+  dropped (the foam analyzer now runs before the zone rules; `FoamCoverage.frame_mask`).
 - `data/gemini/`: 4 recorded test clips (foam, aeration, overflow, foreign objects) and
   `config.demo.gemini.yaml`; results in `data/gemini/README.md` and `docs/demo/`.
 

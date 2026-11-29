@@ -17,6 +17,8 @@ sources:
         polygon: [[0, 0], [945, 0], [1290, 720], [0, 720]]
         min_dwell_s: 1.0
         lost_timeout_s: 2.0
+        foam_max: 0.4               # drop boxes whose middle is >= 40 % foam ...
+        foam_below_conf: 0.5        # ... when confidence < 0.5 (aeration bursts, foam clumps)
     analyzers:
       foam_coverage:
         method: reference          # starts on clean water: compare every pixel with the first 10 frames
@@ -42,6 +44,8 @@ sources:
                   [175, 690], [165, 600], [215, 450], [290, 345], [340, 230], [370, 150]]
         min_dwell_s: 1.0
         lost_timeout_s: 2.0
+        foam_max: 0.4               # drop boxes whose middle is >= 40 % foam ...
+        foam_below_conf: 0.5        # ... when confidence < 0.5 (aeration bursts, foam clumps)
     analyzers:
       foam_coverage:
         method: reference
@@ -68,6 +72,8 @@ sources:
                   [300, 650], [170, 665], [45, 620]]
         min_dwell_s: 1.0
         lost_timeout_s: 2.0
+        foam_max: 0.4               # drop boxes whose middle is >= 40 % foam ...
+        foam_below_conf: 0.5        # ... when confidence < 0.5 (aeration bursts, foam clumps)
     analyzers:
       foam_coverage:
         method: colour             # foam already at start: no clean reference, use the colour presets
@@ -95,6 +101,8 @@ sources:
         polygon: [[0, 482], [600, 145], [1220, 140], [1245, 700], [0, 700]]
         min_dwell_s: 1.0
         lost_timeout_s: 2.0
+        foam_max: 0.4               # drop boxes whose middle is >= 40 % foam ...
+        foam_below_conf: 0.5        # ... when confidence < 0.5 (aeration bursts, foam clumps)
     analyzers:
       foam_coverage:
         method: colour

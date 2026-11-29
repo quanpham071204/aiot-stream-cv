@@ -268,6 +268,18 @@ class FoamCoverage(Analyzer):
             m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, self.kernel)
         return m
 
+    def frame_mask(self, shape: tuple) -> Optional[np.ndarray]:
+        """Last foam mask mapped back to frame pixels (boolean, ``shape[:2]``), or None before the first mask."""
+        if self.last_mask is None:
+            return None
+        h, w = shape[:2]
+        if self.roi is None:
+            return cv2.resize(self.last_mask, (w, h), interpolation=cv2.INTER_NEAREST) > 0
+        ww, wh = self.warp_size
+        dst = np.array([[0, 0], [ww - 1, 0], [ww - 1, wh - 1], [0, wh - 1]], dtype=np.float32)
+        inv = cv2.getPerspectiveTransform(dst, self.roi)
+        return cv2.warpPerspective(self.last_mask, inv, (w, h), flags=cv2.INTER_NEAREST) > 0
+
     def coverage(self, frame: np.ndarray) -> float:
         """Instant (unsmoothed) coverage in percent (of ``polygon`` minus ``exclude`` when set)."""
         m = self.mask(frame)
