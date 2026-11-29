@@ -22,6 +22,7 @@ from aiot.events import EventStore
 from aiot.evidence import ClipRecorder
 from aiot.pipeline import SourcePipeline
 from aiot.rules import ZoneIntrusionRule
+from aiot.stabilize import build_stabilizer
 from aiot.stream import StreamSource
 from aiot.vision import Tracker
 
@@ -58,7 +59,8 @@ def build(cfg: dict) -> tuple[dict[str, SourcePipeline], EventStore]:
                                  on_status=store.update_clip)
         pipelines[s["id"]] = SourcePipeline(source, tracker, rules, store, clips,
                                             offline_grace_s=st.get("offline_grace_s", 10.0),
-                                            analyzers=build_analyzers(s.get("analyzers")))
+                                            analyzers=build_analyzers(s.get("analyzers")),
+                                            stabilizer=build_stabilizer(s.get("stabilize")))
     return pipelines, store
 
 

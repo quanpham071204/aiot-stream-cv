@@ -2,6 +2,16 @@
 
 ## Unreleased – branch `quan/analyzers` (2026-11-22)
 
+### Added (2026-11-29)
+- `foam_coverage` `method: reference`: per-pixel comparison with the clean tank (no false foam from sky
+  reflections or turbid water); `polygon` (exact water outline) and `exclude` boxes.
+- Camera stabilisation per source (`stabilize:`, `aiot/stabilize.py`); `camera` field in `/observations`.
+- `data/gemini/`: 4 recorded test clips (foam, aeration, overflow, foreign objects) and
+  `config.demo.gemini.yaml`; results in `data/gemini/README.md` and `docs/demo/`.
+
+### Fixed (2026-11-29)
+- `foam_coverage.roi` corner order: a quad with a corner outside the frame (x < 0) was turned by 90°.
+
 ### Added
 - Analyzer framework: analyzers switched on/off per source in config; failures reported as
   `status: error`, never as 0 %. See [docs/analyzers.md](docs/analyzers.md).

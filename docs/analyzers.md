@@ -18,6 +18,17 @@ thread, so a slow model never slows down the two analyzers.
 The JSON fields are listed in [data-contract.md](data-contract.md) (sections *Observation*, *Event
 types* and *Metrics*).
 
+## Demo on recorded video
+
+From 29/11/2026 the team tests and demos on recorded video, not a live webcam. Four 10-second test
+clips (AI-generated) are in `data/gemini/`, with all regions set in `config.demo.gemini.yaml`:
+
+```
+python run.py --config config.demo.gemini.yaml --duration 15
+```
+
+Results per clip: [data/gemini/README.md](../data/gemini/README.md).
+
 ## Set-up for a camera (demo tank)
 
 1. Fix the camera: the regions below are pixel coordinates, so the camera must not move. Plug the laptop
@@ -50,6 +61,9 @@ analyzers:
     brighter_than_local: 8      # add dull foam veins brighter than their surroundings
     kernel_px: 5                # speckle filter; 3 for a far camera with thin foam lines
     smooth_alpha: 0.3           # exponential smoothing of the reported %
+    method: colour              # or reference: per-pixel comparison with the clean tank (see below)
+    polygon: [[130, 90], ...]   # optional exact water outline; % is measured only inside it
+    exclude: [[x0, y0, x1, y1]] # optional boxes left out (watermark, clock, water jet)
   overflow:
     enabled: true
     zone_id: tray_front
@@ -59,6 +73,26 @@ analyzers:
     off_ratio: 0.05             # ... for confirm_frames frames; clears below 5 %
     confirm_frames: 3
     cooldown_s: 30              # at most one event per 30 s
+```
+
+Camera stabilisation, per source (next to `analyzers`, not inside it):
+
+```yaml
+stabilize:
+  ignore: [[[130, 90], ...]]    # polygons with no fixed features: the water surface
+  ignore_boxes: [[x0, y0, x1, y1]]  # watermark / clock overlays
+```
+
+Foam with `method: reference`:
+
+```yaml
+foam_coverage:
+  method: reference
+  calibrate: first_frames       # default for this method; or a clean-tank photo
+  calibrate_frames: 10
+  ref_brighter: 30              # foam: >= 30 levels brighter than the clean pixel ...
+  ref_saturated: 30             # ... or >= 30 more saturated
+  ref_saturated_brighter: 20    #     and >= 20 brighter
 ```
 
 Unknown analyzer names or option names stop the service at start-up with a clear error.
@@ -73,6 +107,24 @@ the pixels that do not look like white foam. Two local filters compare each pixe
 neighbourhood: brown/grey water between foam is dropped, dull grey-brown foam veins are added. The
 result is cleaned with open/close and smoothed. While calibrating, the status is `calibrating` and no
 % is reported.
+
+**Foam coverage, `method: reference`.** Instead of colour presets, every pixel of the warped surface is
+compared with the same pixel on the clean tank: the per-pixel maximum of brightness and saturation over
+the first `calibrate_frames` frames (or one clean-tank photo). Foam is `ref_brighter` levels brighter,
+or `ref_saturated` more saturated and `ref_saturated_brighter` brighter. Sky reflections on the clean
+water are part of the reference, so they do not count; churned, turbid water is more saturated but
+barely brighter (about +15), so it does not count either. Use it when the tank is foam-free at start-up;
+when foam is already there (no clean reference), keep `colour`.
+
+**Water polygon.** With `polygon` the 4-point `roi` only sets the perspective; the % is foam pixels
+inside the polygon (minus `exclude` boxes) over the pixels of that area.
+
+**Camera stabilisation.** ORB features on the still parts of the scene (`ignore` masks out the water)
+are matched against the first frame; a similarity transform (shift, rotation, scale) is fitted with
+RANSAC and the frame is warped back onto the first frame's grid before the detector, zone rules and
+analyzers see it. Matching is always against the first frame, so errors do not add up. If too few
+features match, the last good transform is kept (`lost_frames`). `/observations` gets
+`camera: {shift_px, rotation_deg, inliers, lost_frames}`.
 
 **Overflow.** The empty check zone is learnt from the first frames. A pixel counts as changed when its
 grey level differs from that reference by more than `diff_thresh`. The alarm needs `confirm_frames`
@@ -96,12 +148,29 @@ follows slow lighting drift only on unchanged pixels, so a slowly creeping spill
   zone for more than `lost_timeout_s` and comes back fires again (one track fired 3 times), and ByteTrack
   can give a new ID to the same person after an occlusion, so the count is per visit, not per object.
 
-Not verified yet: a real webcam on the demo tank; the team's foreign-object model.
+- 4 AI-generated test clips (`data/gemini/`, details in its README). Visual estimates are Claude's, not
+  labels, and the reference thresholds were chosen on clips 1 and 2:
+
+  | Clip | Foam (method) | Overflow | Foreign objects |
+  |---|---|---|---|
+  | 1 brown foam | `reference`: 0 % on clean water (colour presets: 36 %), MAE 6.8 points | 1 correct (3.96 s), camera drift 53 px | 0 false |
+  | 2 aeration | `reference`: MAE 2.8 up to 5.4 s, about +16 later (cream scum band) | 0 | 0 |
+  | 3 overflow | `colour` (foam at start): 51–57 %, by eye ~55 % | 1 correct (4.71 s) | 0 |
+  | 4 objects | `colour`: 31–36 % | 0 | 3 of ~10 objects (bottle, bag, glove), 0 false; the bag fired twice |
+
+  The analyzers in the repo give the same numbers as the test scripts: mean difference 0.07–0.72 points
+  at 10 sample times per clip, same overflow events.
+
+Not verified yet: real (not generated) tank footage; the team's fine-tuned foreign-object model.
 
 ## Known limits
 
-- The camera must be fixed. A moved camera means wrong regions (on a drone video the ROI slid onto
-  concrete and read 73 %).
+- The camera should be fixed. Small drift and shake are handled by `stabilize` (53 px drift in clip 1);
+  a camera that pans to another view is not (on a drone video the ROI slid onto concrete and read 73 %).
+- `method: reference` needs a foam-free tank in the first frames (or a clean-tank photo) and steady
+  light; a lighting change means calibrating again.
+- Running several sources with YOLO on one CPU drops frames (50–93 % on the 4 demo clips at once);
+  overflow and foam still gave the results above, but run one clip at a time for a smooth video.
 - Calibrate on a calm tank. Dull or brown foam present at calibration is taken as water.
 - After calibration, a uniform lighting jump (sun comes out) reads as foam: calibrate again
   (restart). Without calibration, water brighter than V=200 cannot be told from foam.

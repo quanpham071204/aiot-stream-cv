@@ -21,6 +21,20 @@
 3. Morphological open/close removes speckle and fills foam patches.
 4. Coverage = foam pixels / ROI pixels, smoothed with an exponential moving average.
 
+``method: reference`` replaces step 2 with a per-pixel comparison against the clean tank:
+the reference is the per-pixel maximum of brightness (V) and saturation (S) over the first
+``calibrate_frames`` frames (``calibrate: first_frames``, the default for this method) or one
+clean-tank photo. A pixel is foam if it is at least ``ref_brighter`` levels brighter than its
+reference, or at least ``ref_saturated`` levels more saturated AND ``ref_saturated_brighter``
+levels brighter. Sky reflections on clean water are already in the reference, so they no longer
+count (the colour presets matched them: 36 % on a clean tank in a test clip); churned, turbid
+water is more saturated but barely brighter, so it does not count either. It needs a foam-free
+tank at start-up (or the photo); on a tank already covered in foam use the default ``colour``.
+
+``polygon`` (optional, frame pixels) is the exact water outline: coverage is measured only on the
+part of the warped ROI inside it, and ``exclude`` boxes ``[x0, y0, x1, y1]`` (watermarks, a jet of
+water) are left out. The 4-point ``roi`` then only sets the top-down perspective.
+
 No alert is raised: phase 1 only reports the measurement.
 """
 from __future__ import annotations
@@ -54,7 +68,27 @@ class FoamCoverage(Analyzer):
                  smooth_alpha: float = 0.3, reset_after_s: float = 10.0, calibrate: Optional[str] = None,
                  calibrate_frames: int = 10, darker_than_local: Optional[float] = None,
                  local_window_frac: float = 0.25, brighter_than_local: Optional[float] = None,
-                 local_max_saturation: int = 80):
+                 local_max_saturation: int = 80, method: str = "colour",
+                 polygon: Optional[Sequence[Sequence[float]]] = None, exclude: Optional[Sequence] = None,
+                 ref_brighter: float = 30.0, ref_saturated: float = 30.0, ref_saturated_brighter: float = 20.0):
+        if method not in ("colour", "reference"):
+            raise ValueError("foam_coverage.method must be 'colour' or 'reference'")
+        self.method = method
+        if method == "reference" and calibrate is None:
+            calibrate = "first_frames"   # the reference method cannot run without a clean-tank reference
+        if polygon is not None and len(polygon) < 3:
+            raise ValueError("foam_coverage.polygon needs at least 3 points")
+        self.polygon = None if polygon is None else np.array(polygon, dtype=np.int32)
+        self.exclude = [tuple(int(v) for v in b) for b in (exclude or [])]
+        if any(len(b) != 4 or b[2] <= b[0] or b[3] <= b[1] for b in self.exclude):
+            raise ValueError("foam_coverage.exclude boxes are [x0, y0, x1, y1] with x1 > x0 and y1 > y0")
+        if min(ref_brighter, ref_saturated, ref_saturated_brighter) < 0:
+            raise ValueError("foam_coverage.ref_* thresholds must be >= 0")
+        self.ref_brighter, self.ref_saturated = float(ref_brighter), float(ref_saturated)
+        self.ref_saturated_brighter = float(ref_saturated_brighter)
+        self.ref_v: Optional[np.ndarray] = None   # per-pixel clean-tank brightness (method: reference)
+        self.ref_s: Optional[np.ndarray] = None
+        self._region_cache: Optional[tuple] = None
         if roi is not None and len(roi) != 4:
             raise ValueError("foam_coverage.roi needs exactly 4 corner points")
         if not 0 < smooth_alpha <= 1:
@@ -140,17 +174,60 @@ class FoamCoverage(Analyzer):
                              f"{frame.shape[1::-1]}; calibrate again with the same camera setting")
 
     def calibrate(self, clean_frame: np.ndarray) -> float:
-        """Remember the brightness of the clean water surface; later frames must have the same size.
-        Cancels a pending ``first_frames``."""
+        """Remember the brightness of the clean water surface (and, for ``method: reference``, the
+        per-pixel reference); later frames must have the same size. Cancels a pending ``first_frames``."""
         self.water_v = self._water_level(clean_frame)
+        hsv = cv2.cvtColor(self.surface(clean_frame), cv2.COLOR_BGR2HSV).astype(np.int16)
+        self.ref_v, self.ref_s = hsv[:, :, 2], hsv[:, :, 1]
         self._cal_shape = clean_frame.shape
         if self._cal_mode == "first_frames":
             self._cal_mode, self._cal_samples = None, []
         return self.water_v
 
+    def region(self, shape: tuple) -> Optional[np.ndarray]:
+        """Warped mask of the measured area (``polygon`` minus ``exclude``), or None when neither is set."""
+        if self.polygon is None and not self.exclude:
+            return None
+        h, w = shape[:2]
+        if self._region_cache is None or self._region_cache[0] != (h, w):
+            pm = np.zeros((h, w), np.uint8)
+            if self.polygon is None:
+                pm[:] = 255
+            else:
+                cv2.fillPoly(pm, [self.polygon], 255)
+            for x0, y0, x1, y1 in self.exclude:
+                pm[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = 0
+            ww, wh = self.warp_size
+            if self.roi is None:
+                r = cv2.resize(pm, (ww, wh), interpolation=cv2.INTER_NEAREST)
+            else:
+                dst = np.array([[0, 0], [ww - 1, 0], [ww - 1, wh - 1], [0, wh - 1]], dtype=np.float32)
+                r = cv2.warpPerspective(pm, cv2.getPerspectiveTransform(self.roi, dst), (ww, wh),
+                                        flags=cv2.INTER_NEAREST)
+            if not r.any():
+                raise ValueError("foam_coverage.polygon / exclude leave no pixel of the ROI to measure")
+            self._region_cache = ((h, w), r > 0)
+        return self._region_cache[1]
+
+    REF_OPEN = np.ones((3, 3), np.uint8)    # tuned together with the ref_* thresholds on the test clips
+    REF_CLOSE = np.ones((5, 5), np.uint8)
+
+    def _reference_mask(self, hsv: np.ndarray) -> np.ndarray:
+        if self.ref_v is None:
+            raise ValueError("foam_coverage method 'reference' has no clean-tank reference yet "
+                             "(still calibrating, or call calibrate())")
+        hsv = hsv.astype(np.int16)
+        dv, ds = hsv[:, :, 2] - self.ref_v, hsv[:, :, 1] - self.ref_s
+        m = (dv >= self.ref_brighter) | ((ds >= self.ref_saturated) & (dv >= self.ref_saturated_brighter))
+        m = m.astype(np.uint8) * 255
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, self.REF_OPEN)
+        return cv2.morphologyEx(m, cv2.MORPH_CLOSE, self.REF_CLOSE)
+
     def mask(self, frame: np.ndarray) -> np.ndarray:
         self._check_shape(frame)
         hsv = cv2.cvtColor(self.surface(frame), cv2.COLOR_BGR2HSV)
+        if self.method == "reference":
+            return self._reference_mask(hsv)
         m = np.zeros(hsv.shape[:2], np.uint8)
         for lo, hi in self.ranges:
             m |= cv2.inRange(hsv, lo, hi)
@@ -192,20 +269,33 @@ class FoamCoverage(Analyzer):
         return m
 
     def coverage(self, frame: np.ndarray) -> float:
-        """Instant (unsmoothed) coverage in percent."""
-        self.last_mask = self.mask(frame)
-        return float(np.count_nonzero(self.last_mask)) * 100.0 / self.last_mask.size
+        """Instant (unsmoothed) coverage in percent (of ``polygon`` minus ``exclude`` when set)."""
+        m = self.mask(frame)
+        r = self.region(frame.shape)
+        if r is None:
+            self.last_mask = m
+            return float(np.count_nonzero(m)) * 100.0 / m.size
+        m[~r] = 0
+        self.last_mask = m
+        return float(np.count_nonzero(m)) * 100.0 / int(np.count_nonzero(r))
 
     # --- Analyzer API ----------------------------------------------------------------------------------------------
     def process(self, frame: np.ndarray, t: float) -> AnalyzerResult:
         self._check_shape(frame)
         if self._cal_mode == "first_frames":
-            self._cal_samples.append(self._water_level(frame))
+            if self.method == "reference":
+                self._cal_samples.append(cv2.cvtColor(self.surface(frame), cv2.COLOR_BGR2HSV))
+            else:
+                self._cal_samples.append(self._water_level(frame))
             if len(self._cal_samples) < self.calibrate_frames:
                 return AnalyzerResult(measurement={"status": "calibrating", "calibrated": False,
                                                    "frames_left": self.calibrate_frames - len(self._cal_samples),
                                                    "updated_at": iso(t)})
-            self.water_v = float(np.median(self._cal_samples))
+            if self.method == "reference":   # brightest each pixel got while clean: ripples, glints, sky
+                stack = np.stack(self._cal_samples).astype(np.int16)
+                self.ref_v, self.ref_s = stack[..., 2].max(axis=0), stack[..., 1].max(axis=0)
+            else:
+                self.water_v = float(np.median(self._cal_samples))
             self._cal_mode, self._cal_samples = None, []
         raw = self.coverage(frame)
         a = self.smooth_alpha
@@ -216,12 +306,15 @@ class FoamCoverage(Analyzer):
             "status": "ok",
             "foam_coverage_pct": round(self.value, 1),
             "raw_pct": round(raw, 1),
-            "calibrated": self.water_v is not None,
+            "calibrated": self.water_v is not None or self.ref_v is not None,
+            "method": self.method,
             "updated_at": iso(t),
         })
 
     def draw(self, frame: np.ndarray) -> None:
-        if self.roi is not None:
+        if self.polygon is not None:
+            cv2.polylines(frame, [self.polygon], True, (255, 200, 0), 2)
+        elif self.roi is not None:
             cv2.polylines(frame, [self.roi.astype(np.int32)], True, (255, 200, 0), 2)
         if self.value is not None:
             cv2.putText(frame, f"foam {self.value:.1f}%", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 200, 0), 2)
@@ -244,14 +337,19 @@ def _hsv_range(c) -> tuple[np.ndarray, np.ndarray]:
 def _order_corners(pts) -> np.ndarray:
     """Return the 4 points as top-left, top-right, bottom-right, bottom-left, whatever order they came in.
 
-    Sorted by angle around the centroid (clockwise on screen), then rotated so the corner
-    nearest the image origin comes first. Works for skewed / perspective quads where a
-    plain x+y / y-x rule picks the same point twice.
+    Sorted by angle around the centroid (clockwise on screen), then rotated so the top edge (the side
+    whose two corners are highest in the image) comes first, left to right. Works for skewed /
+    perspective quads where a plain x+y / y-x rule picks the same point twice, and for quads with a
+    corner outside the frame (e.g. x < 0), where "corner nearest the origin" picks a bottom corner and
+    turns the warped surface by 90 degrees.
     """
     p = np.array(pts, dtype=np.float32)
     c = p.mean(axis=0)
     p = p[np.argsort(np.arctan2(p[:, 1] - c[1], p[:, 0] - c[0]))]
-    p = np.roll(p, -int(np.argmin(p.sum(axis=1))), axis=0)
+    edge_y = p[:, 1] + np.roll(p[:, 1], -1)       # edge i joins corner i and corner i+1
+    top = np.flatnonzero(np.isclose(edge_y, edge_y.min()))
+    start = int(top[np.argmin(p[top].sum(axis=1))])  # tie (diamond): the one nearer the origin
+    p = np.roll(p, -start, axis=0)
     if len({tuple(q) for q in p.tolist()}) != 4 or cv2.contourArea(p) < 1 or not cv2.isContourConvex(p):
         raise ValueError("foam_coverage.roi corners must form a convex quadrilateral")
     return p

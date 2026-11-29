@@ -23,8 +23,11 @@ log = logging.getLogger(__name__)
 class SourcePipeline:
     def __init__(self, source: StreamSource, tracker, rules: list[ZoneIntrusionRule], store: EventStore,
                  clips: Optional[ClipRecorder] = None, offline_grace_s: float = 10.0, stats_window: int = 1000,
-                 analyzers: Optional[list[Analyzer]] = None):
+                 analyzers: Optional[list[Analyzer]] = None, stabilizer=None):
         self.source = source
+        # optional aiot.stabilize.Stabilizer: frames are warped onto the first frame's grid before the
+        # detector, zone rules and analyzers see them, so ROIs drawn once stay on the water
+        self.stabilizer = stabilizer
         self.analyzers = list(analyzers or [])
         self._analyzer_ms: dict[str, deque[float]] = {a.name: deque(maxlen=stats_window) for a in self.analyzers}
         self.analyzer_errors: Counter = Counter()
@@ -122,8 +125,14 @@ class SourcePipeline:
                     break
                 continue
             t0 = time.time()
+            frame = pkt.frame
+            if self.stabilizer is not None:
+                try:
+                    frame = self.stabilizer.apply(pkt.frame)
+                except Exception:  # noqa: BLE001 - a stabiliser fault must not stop detection
+                    log.exception("[%s] stabilisation failed, using the raw frame", sid)
             try:
-                tracks = self.tracker.update(pkt.frame)
+                tracks = self.tracker.update(frame)
             except Exception as e:  # noqa: BLE001 - report, never treat as "nothing detected"
                 log.exception("[%s] inference failed", sid)
                 self.inference_errors += 1
@@ -134,8 +143,8 @@ class SourcePipeline:
 
             fired = [(rule, ev) for rule in self.rules for ev in rule.update(tracks, pkt.measured_at)]
             alert_ids = set().union(*(r.inside_ids for r in self.rules)) if self.rules else set()
-            annotated = draw(pkt.frame, tracks, [(r.zone_id, r.polygon) for r in self.rules], alert_ids)
-            measurements, analyzer_events = self._run_analyzers(pkt.frame, pkt.measured_at, annotated)
+            annotated = draw(frame, tracks, [(r.zone_id, r.polygon) for r in self.rules], alert_ids)
+            measurements, analyzer_events = self._run_analyzers(frame, pkt.measured_at, annotated)
             if self.clips is not None:
                 self.clips.push(annotated, pkt.measured_at)
             for rule, payload in fired:
@@ -169,6 +178,8 @@ class SourcePipeline:
                 "latency_ms": round(latency_ms, 1),
                 "analyzers": measurements,
             }
+            if self.stabilizer is not None:
+                self.latest_observation["camera"] = self.stabilizer.measurement()
             if "foam_coverage" in measurements:  # flat copy: the field the dashboard reads
                 self.latest_observation["foam_coverage"] = measurements["foam_coverage"]
 

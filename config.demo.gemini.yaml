@@ -1,0 +1,134 @@
+# Demo on the 4 recorded test clips in data/gemini/ (AI-generated, 10 s, 1280x720): foam %, overflow and
+# foreign objects. From 29/11/2026 the team demos on recorded video only (no live webcam).
+#   python run.py --config config.demo.gemini.yaml --duration 15
+# Results: output/demo_gemini/events.jsonl, metrics.json, evidence/. Results on these clips: data/gemini/README.md.
+#
+# Per clip: stabilize (camera drift), foam_coverage (roi = perspective quad, polygon = exact water outline,
+# exclude = watermark / clock / water jet boxes), overflow (check zone outside the tank), tank_surface zone
+# (foreign_object events from the floating-waste model).
+sources:
+  - id: gemini1_bot_nau          # clean water, then aeration rings and brown foam climbing the wall (~4 s)
+    uri: data/gemini/1_bot_nau.mp4
+    realtime: true
+    stabilize: {ignore: [[[0, 0], [945, 0], [1290, 720], [0, 720]]], ignore_boxes: [[1140, 0, 1280, 140]]}
+    zones:
+      - id: tank_surface
+        event_type: foreign_object
+        polygon: [[0, 0], [945, 0], [1290, 720], [0, 720]]
+        min_dwell_s: 1.0
+        lost_timeout_s: 2.0
+    analyzers:
+      foam_coverage:
+        method: reference          # starts on clean water: compare every pixel with the first 10 frames
+        roi: [[0, 0], [945, 0], [1290, 720], [0, 720]]
+        polygon: [[0, 0], [945, 0], [1290, 720], [0, 720]]
+        exclude: [[1140, 0, 1280, 140]]
+      overflow:
+        zone_id: wall_top
+        roi: [[1030, 120], [1110, 120], [1170, 250], [1090, 250]]
+        cooldown_s: 30
+
+  - id: gemini2_be_suc_khi       # aeration tank: calm, then rings of white foam, then churned water (~6 s)
+    uri: data/gemini/2_be_suc_khi.mp4
+    realtime: true
+    stabilize:
+      ignore: [[[398, 92], [785, 92], [900, 165], [1020, 235], [1145, 320], [1160, 395], [1280, 400], [1280, 640],
+                [175, 690], [165, 600], [215, 450], [290, 345], [340, 230], [370, 150]]]
+      ignore_boxes: [[1110, 560, 1210, 650]]
+    zones:
+      - id: tank_surface
+        event_type: foreign_object
+        polygon: [[398, 92], [785, 92], [900, 165], [1020, 235], [1145, 320], [1160, 395], [1280, 400], [1280, 640],
+                  [175, 690], [165, 600], [215, 450], [290, 345], [340, 230], [370, 150]]
+        min_dwell_s: 1.0
+        lost_timeout_s: 2.0
+    analyzers:
+      foam_coverage:
+        method: reference
+        roi: [[398, 92], [785, 92], [1745, 700], [87, 700]]
+        polygon: [[398, 92], [785, 92], [900, 165], [1020, 235], [1145, 320], [1160, 395], [1280, 400],
+                  [1280, 640], [175, 690], [165, 600], [215, 450], [290, 345], [340, 230], [370, 150]]
+        exclude: [[1110, 560, 1210, 650]]
+      overflow:
+        zone_id: wall_right
+        roi: [[930, 150], [1130, 245], [1130, 300], [930, 205]]
+        cooldown_s: 30
+
+  - id: gemini3_tran_be          # tank full of foam from the start; water spills over the rim (~3.6 s) to the floor
+    uri: data/gemini/3_tran_be.mp4
+    realtime: true
+    stabilize:
+      ignore: [[[45, 190], [200, 105], [380, 72], [540, 68], [880, 92], [975, 162], [700, 400], [480, 560], [300, 650],
+                [170, 665], [45, 620]]]
+      ignore_boxes: [[930, 55, 1140, 95], [1060, 530, 1190, 640], [560, 280, 690, 390]]
+    zones:
+      - id: tank_surface
+        event_type: foreign_object
+        polygon: [[45, 190], [200, 105], [380, 72], [540, 68], [880, 92], [975, 162], [700, 400], [480, 560],
+                  [300, 650], [170, 665], [45, 620]]
+        min_dwell_s: 1.0
+        lost_timeout_s: 2.0
+    analyzers:
+      foam_coverage:
+        method: colour             # foam already at start: no clean reference, use the colour presets
+        roi: [[30, 60], [1000, 60], [1000, 700], [30, 700]]
+        polygon: [[45, 190], [200, 105], [380, 72], [540, 68], [880, 92], [975, 162], [700, 400], [480, 560],
+                  [300, 650], [170, 665], [45, 620]]
+        exclude: [[930, 55, 1140, 95], [1060, 530, 1190, 640], [560, 280, 690, 390]]
+        colors: [white, brown, grey, shadow]
+        darker_than_local: 10
+        brighter_than_local: 8
+      overflow:
+        zone_id: floor
+        roi: [[905, 430], [1050, 430], [1050, 610], [860, 640]]
+        cooldown_s: 30
+
+  - id: gemini4_vat_la           # outfall pipe pours bottles, cups, bags, a glove into a foamy tank (1.8-8 s)
+    uri: data/gemini/4_vat_la.mp4
+    realtime: true
+    stabilize:
+      ignore: [[[0, 482], [600, 145], [1220, 140], [1245, 700], [0, 700]]]
+      ignore_boxes: [[220, 190, 470, 420], [770, 45, 1240, 95], [1120, 570, 1200, 660]]
+    zones:
+      - id: tank_surface
+        event_type: foreign_object
+        polygon: [[0, 482], [600, 145], [1220, 140], [1245, 700], [0, 700]]
+        min_dwell_s: 1.0
+        lost_timeout_s: 2.0
+    analyzers:
+      foam_coverage:
+        method: colour
+        roi: [[600, 145], [1220, 140], [1250, 700], [-394, 700]]
+        polygon: [[0, 482], [600, 145], [1220, 140], [1245, 700], [0, 700]]
+        exclude: [[220, 190, 470, 420], [770, 45, 1240, 95], [1120, 570, 1200, 660]]
+        colors: [white, brown, grey, shadow]
+        darker_than_local: 10
+        brighter_than_local: 8
+      overflow:
+        zone_id: wall_left
+        roi: [[20, 130], [170, 130], [170, 300], [20, 300]]
+        cooldown_s: 30
+
+model:
+  enabled: true
+  async: true
+  weights: models/rac-noi/rac-noi_n640.pt   # floating-waste model (not in git: ask Dat, see models/rac-noi/README.md)
+  classes: null
+  conf: 0.20                                 # 0.35 caught 2 of ~10 objects in clip 4, 0.20 caught 3, no false alarm
+  imgsz: 640
+  device: null
+
+stream:
+  buffer_size: 4
+  stale_after_s: 3.0
+  offline_grace_s: 10.0
+
+events:
+  dir: output/demo_gemini
+  clip: true
+  clip_pre_s: 3.0
+  clip_post_s: 3.0
+
+api:
+  host: 127.0.0.1
+  port: 8080
