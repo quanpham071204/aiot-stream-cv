@@ -88,7 +88,7 @@ class WaterColour(Analyzer):
                  keep_darkest: float = 0.4, drop_darkest: float = 0.03, smooth_tau_s: float = 5.0,
                  reset_after_s: float = 30.0, black_L: float = 22.0, grey_chroma: float = 7.0,
                  yellow_L: float = 60.0, confirm_s: Optional[float] = None, cooldown_s: float = 300.0,
-                 min_pixels: int = 200):
+                 min_pixels: int = 200, sample_step: int = 4):
         if polygon is None or len(polygon) < 3:
             raise ValueError("water_colour.polygon needs at least 3 points")
         if not 0 <= drop_darkest < keep_darkest <= 1:
@@ -104,12 +104,15 @@ class WaterColour(Analyzer):
         self.smooth_tau_s, self.reset_after_s = float(smooth_tau_s), float(reset_after_s)
         self.thresholds = dict(black_L=black_L, grey_chroma=grey_chroma, yellow_L=yellow_L)
         self.confirm_s, self.cooldown_s, self.min_pixels = confirm_s, float(cooldown_s), int(min_pixels)
+        if int(sample_step) < 1:
+            raise ValueError("water_colour.sample_step must be >= 1")
+        self.sample_step = int(sample_step)  # use every n-th pixel in x and y (n=4: 1/16 of them, ~10x faster)
         self._masks: Optional[tuple] = None
         self.foam_mask: Optional[np.ndarray] = None    # set by the pipeline from foam_coverage (frame size)
         self.lab: Optional[np.ndarray] = None          # smoothed Lab
         self.colour: Optional[str] = None              # named smoothed colour
         self.gains: Optional[np.ndarray] = None
-        self.last_water: Optional[np.ndarray] = None   # bool mask of the pixels used (frame size)
+        self.last_water: Optional[np.ndarray] = None   # bool mask of the pixels used (frame size, sampled)
         self._last_t: Optional[float] = None
         self._stable: Optional[str] = None             # colour reported as the current state (for events)
         self._candidate: Optional[tuple[str, float]] = None
@@ -127,7 +130,8 @@ class WaterColour(Analyzer):
         _, ref = self.masks(frame.shape)
         if ref is None:
             return None
-        px = frame[ref].astype(np.float32)
+        k = self.sample_step
+        px = frame[::k, ::k][ref[::k, ::k]].astype(np.float32)
         px = px[(px.max(axis=1) < 250) & (px.min(axis=1) > 5)]          # clipped pixels carry no colour
         if len(px) < 20:
             return None
@@ -145,6 +149,11 @@ class WaterColour(Analyzer):
         if self.foam_mask is not None and self.foam_mask.shape == water.shape:
             water = water & ~self.foam_mask
         gains = self.balance_gains(frame)
+        k = self.sample_step
+        if k > 1:
+            sampled = np.zeros_like(water)
+            sampled[::k, ::k] = True
+            water = water & sampled
         px = frame[water].astype(np.float32)
         if gains is not None:
             px = linear_to_srgb(srgb_to_linear(px) * gains)

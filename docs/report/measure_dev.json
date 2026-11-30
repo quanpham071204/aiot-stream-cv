@@ -1,0 +1,31 @@
+{
+  "overflow": {
+    "gemini1_bot_nau@all": [
+      3.96
+    ],
+    "gemini1_bot_nau@2": [
+      4.88
+    ],
+    "gemini1_bot_nau@1": [
+      6.38
+    ],
+    "gemini3_tran_be@all": [
+      4.71
+    ],
+    "gemini3_tran_be@2": [
+      5.88
+    ],
+    "gemini3_tran_be@1": [
+      7.38
+    ]
+  },
+  "cost_ms": {
+    "stabilise_estimate": 24.7,
+    "stabilise_warp_only": 6.0,
+    "foam_coverage": 2.0,
+    "water_colour": 4.6,
+    "overflow": 7.0,
+    "yolo_bytetrack": 21.3
+  },
+  "device": "NVIDIA GeForce RTX 3060 Laptop GPU"
+}

@@ -41,7 +41,7 @@ def test_classify(bgr, name):
 
 
 def test_foam_and_glare_left_out():
-    wc = WaterColour(WATER, smooth_tau_s=0)
+    wc = WaterColour(WATER, smooth_tau_s=0, sample_step=1)
     clean = wc.measure(tank())["lab"]
     dirty = wc.measure(tank(foam=True, glare=True))["lab"]
     assert de(clean, dirty) < 1.0 and classify(*dirty) == "brown"
@@ -51,7 +51,7 @@ def test_foam_and_glare_left_out():
 def test_foam_mask_from_the_foam_analyzer_wins_when_foam_covers_most_water():
     f = tank()
     f[40:120, 30:160] = 235                              # 80 % of the water is foam
-    wc = WaterColour(WATER, smooth_tau_s=0)
+    wc = WaterColour(WATER, smooth_tau_s=0, sample_step=1)
     assert classify(*wc.measure(f)["lab"]) != "brown"     # darkest 40 % now includes foam
     wc.foam_mask = np.zeros((H, W), bool)
     wc.foam_mask[40:120, 30:160] = True
@@ -60,8 +60,8 @@ def test_foam_mask_from_the_foam_analyzer_wins_when_foam_covers_most_water():
 
 @pytest.mark.parametrize("gains", [(0.6, 1.0, 1.35), (1.35, 1.0, 0.75), (0.4, 0.4, 0.4), (1.5, 1.5, 1.5)])
 def test_white_reference_cancels_a_change_of_light(gains):
-    raw = WaterColour(WATER, smooth_tau_s=0)
-    bal = WaterColour(WATER, white_ref=CARD, smooth_tau_s=0)
+    raw = WaterColour(WATER, smooth_tau_s=0, sample_step=1)
+    bal = WaterColour(WATER, white_ref=CARD, smooth_tau_s=0, sample_step=1)
     f0, f1 = tank(), relight(tank(), gains)
     assert de(bal.measure(f0)["lab"], bal.measure(f1)["lab"]) < 1.5
     assert de(raw.measure(f0)["lab"], raw.measure(f1)["lab"]) > 5
@@ -69,7 +69,7 @@ def test_white_reference_cancels_a_change_of_light(gains):
 
 
 def test_measurement_smoothing_and_change_event():
-    wc = WaterColour(WATER, smooth_tau_s=0, confirm_s=2.0, cooldown_s=60)
+    wc = WaterColour(WATER, smooth_tau_s=0, sample_step=1, confirm_s=2.0, cooldown_s=60)
     m = wc.process(tank(), 0.0)
     assert m.measurement["colour"] == "brown" and m.measurement["colour_vi"] == "nâu" and not m.events
     assert m.measurement["hex"].startswith("#") and m.measurement["balanced"] is False
@@ -78,16 +78,16 @@ def test_measurement_smoothing_and_change_event():
     ev = wc.process(black, 3.5).events
     assert len(ev) == 1 and ev[0]["from"] == "brown" and ev[0]["to"] == "black"
     assert not wc.process(tank(), 4.0).events and not wc.process(tank(), 7.0).events   # cooldown
-    smooth = WaterColour(WATER, smooth_tau_s=10)
+    smooth = WaterColour(WATER, smooth_tau_s=10, sample_step=1)
     smooth.process(tank(), 0.0)
     assert smooth.process(black, 1.0).measurement["colour"] == "brown"   # one dark second does not flip it
 
 
 def test_no_water_and_bad_options():
-    wc = WaterColour([[0, 0], [3, 0], [3, 3]], smooth_tau_s=0)
+    wc = WaterColour([[0, 0], [3, 0], [3, 3]], smooth_tau_s=0, sample_step=1)
     assert wc.process(tank(), 0.0).measurement["status"] == "no_water"
     for kw in ({"keep_darkest": 0}, {"drop_darkest": 0.5, "keep_darkest": 0.4}, {"smooth_tau_s": -1},
-               {"ref_L": 0}):
+               {"ref_L": 0}, {"sample_step": 0}):
         with pytest.raises(ValueError):
             WaterColour(WATER, **kw)
     assert [a.name for a in build_analyzers({"water_colour": {"polygon": WATER}})] == ["water_colour"]
@@ -99,10 +99,17 @@ class _Src:
 
 def test_pipeline_hands_the_foam_mask_to_water_colour(tmp_path):
     foam = FoamCoverage(kernel_px=1)
-    wc = WaterColour(WATER, smooth_tau_s=0)
+    wc = WaterColour(WATER, smooth_tau_s=0, sample_step=1)
     p = SourcePipeline(_Src(), None, [], EventStore(str(tmp_path)), analyzers=[foam, wc])
     f = tank()
     f[40:120, 30:160] = 235
     meas, _, ok = p._run_analyzers(f, 0.0)
     assert wc.foam_mask is not None and wc.foam_mask[60, 100] and not wc.foam_mask[60, 10]
     assert meas["water_colour"]["colour"] == "brown" and len(ok) == 2
+
+
+def test_sampling_every_4th_pixel_gives_the_same_colour():
+    f = tank(foam=True, glare=True)
+    full = WaterColour(WATER, smooth_tau_s=0, sample_step=1).measure(f)["lab"]
+    fast = WaterColour(WATER, smooth_tau_s=0, sample_step=4, min_pixels=50).measure(f)["lab"]
+    assert de(full, fast) < 1.0

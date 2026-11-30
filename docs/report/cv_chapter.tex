@@ -1,0 +1,467 @@
+% =====================================================================================================
+% Chapter: data streaming and computer vision block (aiot-stream-cv)
+% Individual part: Pham Anh Quan (2353011). Repository: quanpham071204/aiot-stream-cv, branch quan/analyzers.
+% Needs: graphicx, booktabs, amsmath, tikz (arrows.meta, positioning), hyperref, float, caption, subcaption.
+% Figures in docs/report/figures/ (\graphicspath set in cv_preview.tex). Bibliography: cv_refs.bib.
+% Every number below comes from a script in the repository; the script is named next to each table.
+% =====================================================================================================
+\chapter{Data Streaming and Computer Vision Subsystem}
+\label{ch:cv}
+
+\noindent\textit{Individual contribution of Pham Anh Quan. Code: repository \texttt{aiot-stream-cv},
+branch \texttt{quan/analyzers}.}
+
+\section{Scope and requirements}
+\label{sec:cv-scope}
+
+The computer vision (CV) subsystem turns the video of a wastewater tank into numbers and events that the
+backend stores and the dashboard shows. Its requirements come from the advisor's brief (20/11/2026) and
+from the review by the industry representative (30/11/2026):
+
+\begin{enumerate}
+  \item \textbf{Foam coverage}: the share of the tank surface covered by foam, as a continuous percentage.
+  \item \textbf{Overflow}: one event, with image and video evidence, each time liquid or foam spills over
+        the tank wall.
+  \item \textbf{Foreign objects}: one event per object (bottle, bag, glove, \ldots) floating on the tank.
+  \item \textbf{Water colour}: the colour of the water body, comparable across lighting conditions and
+        camera angles.
+  \item \textbf{Analysis rate}: the tank state changes over minutes, so the minimum viable product (MVP)
+        analyses only 1--2 frames per second, while the video is still shown at the camera rate.
+  \item \textbf{Fixed test set}: a test set split by source (original video or photo), with no augmented
+        image in it; every model and analyzer reports its result on this set so that results compare.
+\end{enumerate}
+
+Since 29/11/2026 the team tests and demonstrates on recorded video instead of a live webcam. No footage
+of a real tank was available at the time of writing; Section~\ref{sec:cv-data} describes the data that
+was used instead and what this means for the results.
+
+\section{Architecture}
+\label{sec:cv-arch}
+
+Figure~\ref{fig:cv-pipeline} shows one source. Each camera or video file runs in its own pipeline
+thread; the HTTP API reads the latest result of every pipeline.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 9mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=10mm,
+              text width=21mm, fill=gray!6},
+  outbox/.style={draw, align=center, font=\footnotesize, minimum height=8mm, text width=24mm, fill=blue!5},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box] (src) {Stream source\\{\scriptsize camera, RTSP, file}};
+  \node[box, right=of src] (stab) {Stabiliser\\{\scriptsize ORB + RANSAC}};
+  \node[box, right=of stab, yshift=12mm] (ana) {Analyzers\\{\scriptsize foam, overflow, water colour}};
+  \node[box, right=of stab, yshift=-12mm] (det) {Detector\\{\scriptsize YOLOv8 + ByteTrack}};
+  \node[box, right=of det] (rule) {Zone rule\\{\scriptsize dwell, foam filter}};
+  \node[box, right=of ana] (store) {Event store\\{\scriptsize JSONL, evidence}};
+  \node[outbox, below=9mm of rule] (api) {HTTP API\\{\scriptsize /observations, /events}};
+  \node[outbox, left=of api] (clip) {Ring buffer\\{\scriptsize evidence clips}};
+  \draw[arr] (src) -- (stab);
+  \draw[arr] (stab) |- node[pos=0.78, above, font=\scriptsize] {analyze\_fps} (ana);
+  \draw[arr] (stab) |- node[pos=0.78, below, font=\scriptsize] {detect\_fps} (det);
+  \draw[arr] (det) -- (rule);
+  \draw[arr] (ana) -- (store);
+  \draw[arr] (rule) -- (store);
+  \draw[arr, dashed] (ana.south) -- node[right, font=\scriptsize] {foam mask} (det.north -| ana.south);
+  \draw[arr] (stab.south) |- (clip.west);
+  \draw[arr] (store.east) -| ++(4mm,-30mm) |- (api.east);
+\end{tikzpicture}
+\caption{Pipeline of one video source. Every frame is stabilised and drawn; the analyzers and the
+detector run on at most \texttt{analyze\_fps} and \texttt{detect\_fps} frames per second. The foam mask
+of the same frame feeds the zone rule and the water colour analyzer.}
+\label{fig:cv-pipeline}
+\end{figure}
+
+{\sloppy
+\begin{description}
+  \item[Stream source.] Webcam, RTSP/HTTP stream and video file share one interface. Each frame gets a
+    capture timestamp. A bounded buffer drops the oldest frame when processing falls behind, so results
+    stay close to real time. Lost streams reconnect with exponential back-off (1\,s to 30\,s), and
+    \texttt{source\_offline}, \texttt{source\_recovered} and \texttt{source\_ended} events are raised.
+  \item[Analyzers.] Plug-in classes switched on per source in the configuration file. A failing analyzer
+    reports \texttt{status:~error}; it never reports a false 0\,\%.
+  \item[Detector and zone rule.] YOLOv8~\cite{yolov8} with ByteTrack~\cite{bytetrack}. A polygon zone
+    over the tank surface raises one \texttt{foreign\_object} event per track that stays inside for
+    \texttt{min\_dwell\_s}.
+  \item[Evidence.] Every event stores an annotated snapshot and an MP4 clip from a few seconds before
+    to a few seconds after the event, cut from an in-memory ring buffer of the drawn frames.
+  \item[API.] \texttt{/observations} (latest measurements per source), \texttt{/events} (history, filters,
+    CSV export), \texttt{/health}, \texttt{/metrics}, \texttt{/snapshot} and \texttt{/evidence}. The JSON
+    fields are specified in the repository (\texttt{docs/data-contract.md}) for the backend and dashboard.
+\end{description}
+}
+
+\section{Methods}
+\label{sec:cv-methods}
+
+\subsection{Camera stabilisation}
+\label{sec:cv-stab}
+
+All regions (tank surface, check zones) are drawn once, in pixel coordinates of the first frame. A
+camera that drifts or shakes would move them off the water. The stabiliser detects ORB
+features~\cite{orb} only on still parts of the scene (the water polygon and on-screen overlays are
+masked out), matches them with the features of the first frame, and fits a similarity transform $H$
+(shift, rotation, scale) with RANSAC~\cite{ransac}. The frame is warped back with $H^{-1}$ before any
+analysis. Matching always against the first frame means that errors do not accumulate. When too few
+features match, the last good transform is kept and the frame is counted in \texttt{lost\_frames}.
+
+Between two analysed frames the last transform is reused without a new estimate
+(\texttt{Stabilizer.warp}): estimating costs 25\,ms per frame, warping 6\,ms
+(Table~\ref{tab:cv-cost}).
+
+\subsection{Foam coverage}
+\label{sec:cv-foam}
+
+The analyzer warps the tank surface (a four-point region of interest, ROI) to a $320\times240$ top-down
+image, so that railings and sky are cut away and every pixel covers a similar area of water. A
+\texttt{polygon} gives the exact water outline and \texttt{exclude} boxes remove watermarks, clocks and
+water jets. Coverage is the share of foam pixels inside the polygon. Two methods decide whether a pixel
+is foam.
+
+\paragraph{Colour method.} A pixel is foam if its HSV value falls in one of four presets (white, brown,
+grey, shadow foam), or if it is at least 40 grey levels brighter than the water level learnt at
+start-up. Two local filters compare each pixel with its neighbourhood: water darker than its
+surroundings is dropped, and dull foam veins brighter than their surroundings are added.
+
+\paragraph{Reference method.} If the tank is free of foam at start-up (or a photo of the clean tank is
+available), each pixel is compared with itself on the clean tank instead of with fixed colours. The
+reference is the per-pixel maximum of brightness $V$ and saturation $S$ over the first $N=10$ frames:
+\begin{equation}
+  V_\text{ref}(x) = \max_{k\le N} V_k(x), \qquad S_\text{ref}(x) = \max_{k\le N} S_k(x).
+\end{equation}
+A pixel is foam when
+\begin{equation}
+  V(x) - V_\text{ref}(x) \ge 30 \quad\lor\quad
+  \bigl(S(x) - S_\text{ref}(x) \ge 30 \;\land\; V(x) - V_\text{ref}(x) \ge 20\bigr).
+\end{equation}
+Sky reflections and ripples on the clean water are part of the reference, so they are not counted as
+foam. Churned, turbid water becomes more saturated but only slightly brighter (about $+15$), so it is
+not counted either. The mask is cleaned with a $3\times3$ opening and a $5\times5$ closing.
+
+\paragraph{Smoothing over time.} The reported value is an exponential moving average. A fixed weight
+per frame lags 12 times longer at 2\,fps than at 24\,fps, so the weight is derived from the time $\Delta t$
+since the last analysed frame and a time constant $\tau$ (\texttt{smooth\_tau\_s}):
+\begin{equation}
+  \hat c_t = \alpha\, c_t + (1-\alpha)\, \hat c_{t-1}, \qquad \alpha = 1 - e^{-\Delta t/\tau}.
+\end{equation}
+
+\subsection{Overflow}
+\label{sec:cv-overflow}
+
+A check zone is drawn outside the tank wall (the floor or the wall top). Its empty appearance is learnt
+from the first frames. A pixel has changed when its grey level differs from the reference by more than
+30. The alarm starts when at least 15\,\% of the zone has changed for 3 analysed frames in a row,
+clears below 5\,\% (hysteresis), and fires at most once per \texttt{cooldown\_s}. While the zone is quiet,
+the reference follows slow lighting drift on unchanged pixels only, so a slowly creeping spill is not
+absorbed into the background.
+
+\subsection{Foreign objects}
+\label{sec:cv-objects}
+
+The detector is a YOLOv8n model trained on a public dataset of floating waste in turbid
+rivers~\cite{floatingwaste} (1\,577 images, classes \texttt{floating\_waste} and
+\texttt{river\_vegetation}; validation mAP$_{50}$ 0.417 at 640\,px). Fine-tuning on frames of the tank is
+the task of a team member (Dat). The river model labels aeration bursts and foam clumps as
+\texttt{floating\_waste}, so the tank zone has a foam filter: a box is dropped when the inner half of
+the box is at least 40\,\% foam (mask from the foam analyzer of the same frame) \emph{and} its confidence
+is below 0.5. Confident boxes are kept, so a real object lying in foam can still raise an event. Fixed
+objects such as an outlet pipe are cut out of the zone polygon.
+
+\subsection{Water colour}
+\label{sec:cv-colour}
+
+\paragraph{Water pixels.} Inside the water polygon the foam pixels of the same frame are removed. Of the
+remaining pixels, the darkest 40\,\% by lightness are kept and the darkest 3\,\% dropped: glare and sky
+reflections are always brighter than the water under them, and the darkest pixels are deep shadow or
+sensor noise. Every fourth pixel in each direction is enough (1/16 of the pixels, 4.6\,ms per frame,
+same colour within $\Delta E < 1$ in the unit test).
+
+\paragraph{Lighting.} A region that is neutral grey in reality (\texttt{white\_ref}, ideally an 18\,\%
+grey card fixed to the tank wall) measures the light. Its median colour $(R_r, G_r, B_r)$ in linear RGB
+gives von Kries gains~\cite{fairchild} that make it neutral, and a common factor that brings it to a
+fixed lightness $L^*_\text{ref}=50$:
+\begin{equation}
+  g_c = \frac{\bar Y_r}{c_r}\cdot\frac{Y(L^*_\text{ref})}{\bar Y_r} = \frac{Y(L^*_\text{ref})}{c_r},
+  \qquad c\in\{R,G,B\}, \quad \bar Y_r = \tfrac13 (R_r+G_r+B_r).
+\end{equation}
+The gains are applied to the water pixels in linear RGB, which are then converted to CIELAB.
+
+\paragraph{Naming.} The median $(L^*, a^*, b^*)$ is smoothed over $\tau = 5$\,s and named by
+Table~\ref{tab:cv-colour-rules}. The thresholds were set on the development clips
+(Section~\ref{sec:cv-data}): the brown aeration tank (clip~2) has $L^*=43$, chroma $C^*=11$ and hue
+$h=80^\circ$; the grey tanks (clips 1, 3 and 4) have chroma 3--5. An optional
+\texttt{water\_colour\_change} event fires when the named colour changes and the new colour holds for
+\texttt{confirm\_s} seconds (for example brown to black, which may indicate septic conditions).
+
+\begin{table}[H]
+\centering
+\caption{Colour names from CIELAB lightness $L^*$, chroma $C^*=\sqrt{a^{*2}+b^{*2}}$ and hue
+$h=\operatorname{atan2}(b^*,a^*)$, checked in this order.}
+\label{tab:cv-colour-rules}
+\begin{tabular}{lll}
+\toprule
+Condition & Name & Typical meaning in a tank \\
+\midrule
+$L^* < 22$ & black & septic water, or a very dark tank \\
+$C^* < 7$ & grey & normal mixed liquor, settled water \\
+$45^\circ \le h < 100^\circ$, $L^* < 60$ & brown & activated sludge, aeration tank \\
+$45^\circ \le h < 100^\circ$, $L^* \ge 60$ & yellow & \\
+$100^\circ \le h < 200^\circ$ & green & algae \\
+$200^\circ \le h < 300^\circ$ & blue & dye, chemical dosing \\
+otherwise & red & dye \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sparse analysis}
+\label{sec:cv-rate}
+
+Two rates are set per source: \texttt{analyze\_fps} for the analyzers and the stabiliser estimate, and
+\texttt{detect\_fps} for the detector and the zone rule. A frame is analysed when at least
+$1/\text{fps}$ seconds have passed since the last analysed frame. The frames in between are warped with
+the last transform and drawn with the last overlay, so the preview and the evidence clips keep the
+camera rate. The first 10 frames are always analysed, so that references learnt from 10 consecutive
+frames (foam reference, overflow background) are not stretched over 5 seconds. In the MVP configuration
+the analyzers run at 2\,fps and the detector on every frame: Section~\ref{sec:cv-res-rate} shows that
+the detector misses objects at 2\,fps.
+
+\section{Evaluation method}
+\label{sec:cv-data}
+
+\paragraph{Data.} Twelve 10-second clips ($1280\times720$, 24\,fps) were generated with an AI video model
+from written prompts, each prompt aimed at one case: foam spreading from a clean tank, sun glare, grey
+foam, thick yellow foam, aeration, a panning camera, overcast light, a tank without foam, an overflow,
+and objects poured from a pipe. Some clips do not match their prompt exactly (for example foam is
+present from the first frame); the evaluation uses what the clip shows. Earlier, the foam analyzer was
+also checked on 29 photos of real tanks sent by the advisor.
+
+\paragraph{Split.} The split is by clip (Table~\ref{tab:cv-split}). Clips 1--4 were used to choose
+thresholds and form the development (dev) set. Clips 5--12 were never used to choose a threshold and
+form the test set, frozen on 30/11/2026 in \texttt{testset/manifest.yaml} together with the regions of
+each clip. Rules of the test set: a video is on one side only; a threshold is never changed because of
+a test result; new videos (for example real tank footage) are added as new entries. For image datasets
+used to train models, \texttt{scripts/split\_by\_source.py} splits by source (Roboflow export copies,
+frames of one video and augmented copies stay together), keeps augmented images out of test and
+validation, and refuses to write a split in which one source appears on both sides.
+
+\begin{table}[H]
+\centering
+\caption{Development and test clips.}
+\label{tab:cv-split}
+\begin{tabular}{llp{10.5cm}}
+\toprule
+Set & Clips & Content \\
+\midrule
+dev & 1--4 & brown foam over the wall, aeration tank, overflow to the floor, objects from a pipe \\
+test & 5, 9 & foam spreading from a clean tank (white foam; cream foam over aeration domes) \\
+test & 6, 12 & clean tank: sun glare; ripples, leaves and sky reflections \\
+test & 7, 8, 11 & foam from the start: grey foam; thick yellow foam; overcast light \\
+test & 10 & aeration rings, camera pans and zooms by 291\,px \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Labels.} No hand-drawn foam masks exist yet. The foam labels are visual estimates (by the AI
+assistant used in the project) at 6 times per clip, and the water colour labels are visual names; for
+very dark water both ``black'' and ``grey'' are accepted. These labels are provisional: the frames to
+label are exported in \texttt{testset/frames/}, and the evaluation script uses polygon masks drawn
+with labelme as soon as they exist. On the 29 real photos, two independent visual estimates differed
+by 6.9 points on average, which gives the scale of the label noise.
+
+\paragraph{Metrics.} Foam: mean absolute error (MAE) of the coverage in percentage points, scored with
+the value the dashboard shows at the label time (the last analysed frame at or before it). Overflow and
+foreign objects: events matched to true events within 2\,s; false events counted on clips with nothing
+to report. Water colour: correct name, and the colour shift $\Delta E_{76}$ (Euclidean distance in
+CIELAB) when the light changes. \texttt{scripts/eval\_testset.py} and
+\texttt{scripts/eval\_water\_colour.py} run every clip through the same pipeline code as the service.
+
+\section{Results}
+\label{sec:cv-results}
+
+\subsection{Foam coverage}
+
+\begin{table}[H]
+\centering
+\caption{Foam coverage on the test set, every frame analysed (\texttt{scripts/eval\_testset.py},
+30/11/2026). MAE and largest error in percentage points against the visual labels.}
+\label{tab:cv-foam}
+\begin{tabular}{llrrp{5cm}}
+\toprule
+Clip & Method & MAE & Max & Note \\
+\midrule
+5 foam spreads (white) & reference & 2.6 & 5.7 & \\
+6 sun glare & reference & 5.6 & 13.5 & false foam when the sun comes out \\
+7 grey foam & colour & 12.7 & 21.2 & water between foam veins counted \\
+8 thick yellow foam & colour & 2.8 & 6.9 & \\
+9 cream foam (aeration) & reference & 7.9 & 15.5 & cream foam on brown water missed \\
+10 camera pans & colour & 8.6 & 11.1 & \\
+11 overcast & colour & 1.6 & 1.9 & right total, wrong parts (see text) \\
+12 no foam & reference & 0.1 & 0.2 & \\
+\midrule
+Mean & & \textbf{5.2} & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:cv-foam} shows the masks on clips 5--10. The choice of method matters more than any
+threshold. The colour method reports 31--47\,\% foam on a clean tank (clips 5, 6, 9 and 12), because sky
+reflections match the grey and shadow presets; the reference method reports 0--0.2\,\% on the same water.
+Conversely, the reference method takes foam that is already present at start-up for water and misses it
+(MAE 10.7--22.8 on clips 7, 8 and 10). The method is therefore chosen per tank from its state at
+start-up; the robust deployment is a photo of the clean tank taken once from the fixed camera
+(\texttt{calibrate: <photo>}) and the reference method everywhere.
+
+Clip 11 shows that a small error can hide two errors that cancel: of the 21\,\% reported, about 9 points
+are a bright sky reflection and only 12 points are foam, while about 8 points of thin grey-blue foam are
+missed (\texttt{docs/demo/11-12\_vung/tach\_phan\_chieu.py}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{foam_overlay.jpg}
+\caption{Foam mask (magenta) at 8.5\,s on test clips 5--10 (labelled clip1--clip6 in the image). Top
+line: coverage of the chosen method and of the other one, camera shift. Bottom right: the camera has
+panned by 219\,px at this time and the stabiliser has warped the frame back.}
+\label{fig:cv-foam}
+\end{figure}
+
+\subsection{Overflow}
+
+On the dev clips the two spills were detected once each (clip 1 at 3.96\,s, clip 3 at 4.71\,s, both
+within about 0.5\,s of the moment the liquid reaches the check zone, judged by eye), and the two dev
+clips without a spill raised none. None of the test clips contains a spill and no check zone was drawn
+on them, so overflow has no test-set result yet; it needs real footage of a spill. Figure~\ref{fig:cv-events} shows the
+evidence images.
+
+\subsection{Foreign objects}
+
+On dev clip 4, where about 10 objects fall from a pipe, the river model at confidence 0.20 found 3 of
+them (bottle with green label, black bag, blue glove) and raised no false event; the bag was reported
+twice because the tracker gave it a new identity. On the test clips, which contain no objects, the model
+first raised 4 false events: 2 on the mouth of the outlet pipe and 2 on foam clumps. Cutting the pipe out
+of the zone removed 2, and the foam filter removed 1. The remaining one is a foam clump whose confidence
+rose to 0.56, above the filter limit. The filter has a cost: on clip 4 it also dropped the clear bottle
+(confidence 0.37, inside foam), so 2 instead of 3 objects were found. The limits were not tuned further
+on these few cases; the lasting fix is a model trained on tank frames with foam, aeration domes and pipes
+as negative examples.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{pipeline_events.jpg}
+\caption{Evidence snapshots of the events raised by the service on the 4 dev clips run at once:
+overflow on the wall top (clip 1) and on the floor (clip 3), foreign objects on clip 4.}
+\label{fig:cv-events}
+\end{figure}
+
+\subsection{Water colour}
+
+\begin{table}[H]
+\centering
+\caption{Water colour on the test set and under simulated light (\texttt{scripts/eval\_water\_colour.py},
+one frame per second). The simulated lights change the whole frame in linear RGB: warm (tungsten), cool
+(shade), green (fluorescent), dim ($\times0.4$), bright ($\times1.8$).}
+\label{tab:cv-colour}
+\begin{tabular}{p{6.2cm}cc}
+\toprule
+ & No white ref. & Wall as white ref. \\
+\midrule
+Correct colour name, 8 test clips & 7/8 & 7/8 \\
+$\Delta E_{76}$ under another light (mean of 8 clips) & 7.5--11.8 & \textbf{0.2--0.4} \\
+Same colour name under another light & 15--89\,\% & \textbf{100\,\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A $\Delta E$ below about 2.3 is hardly visible; 7--12 is a clearly different colour. Without a white
+reference the same water was named brown under warm light and green under fluorescent light
+(Figure~\ref{fig:cv-colour}); with the reference the name never changed. The development clips were
+named as expected (clip 2 brown, clips 1, 3, 4 grey).
+
+The one wrong name is test clip 9, a brown aeration tank measured as grey: its water is dark ($L^*=37$)
+and its chroma (5.5) is below the grey limit of 7. The clips have no grey card, so a patch of the back
+wall stands in for it. Concrete is not neutral; on clip 9 it is warm, and balancing on it removes part
+of the brown of the water as well (chroma 5.5 to 1.8). A real grey card avoids this. The simulated
+light changes the whole frame in the same way; sunlight on the water but not on the card is not covered
+by this test.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{water_colour_light.pdf}
+\caption{Measured water colour of 4 test clips under 6 lights. Left: frame as recorded and under a
+simulated warm light. Middle: colour without white reference, which changes name with the light.
+Right: with a patch of the back wall as white reference, the colour stays the same.}
+\label{fig:cv-colour}
+\end{figure}
+
+\subsection{Analysis rate and run time}
+\label{sec:cv-res-rate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{analysis_rate.pdf}
+\caption{Left: foam MAE on the test set against the analysis rate; with the smoothing defined in
+seconds (blue) the error does not grow. Right: time of the overflow alarm on the two dev clips with a
+spill (\texttt{docs/report/measure\_dev.py}).}
+\label{fig:cv-rate}
+\end{figure}
+
+With the per-frame smoothing weight the foam MAE grew from 5.2 (every frame) to 6.1 (2\,fps) and 7.0
+(1\,fps); with the time-based weight it stayed at 5.2 at all three rates (Figure~\ref{fig:cv-rate}). The
+overflow alarm comes 0.9--1.2\,s later at 2\,fps and 2.4--2.7\,s later at 1\,fps, because the 3
+confirmation frames span more time; for a tank whose state changes over minutes this delay is
+acceptable. The detector, however, must not be slowed down: at 2\,fps it found no object on clip 4,
+because tracks of drifting objects did not survive the 0.5\,s gaps long enough to satisfy the 1\,s dwell
+time.
+
+\begin{table}[H]
+\centering
+\caption{Median time per frame of each stage on one source (clip 4, $1280\times720$, laptop with
+an NVIDIA RTX 3060 Laptop GPU, \texttt{docs/report/measure\_dev.py}).}
+\label{tab:cv-cost}
+\begin{tabular}{lr}
+\toprule
+Stage & ms / frame \\
+\midrule
+Stabiliser, estimate (ORB, 4\,000 features) & 24.7 \\
+Stabiliser, warp with the last transform & 6.0 \\
+Foam coverage & 2.0 \\
+Water colour (1/16 of the pixels) & 4.6 \\
+Overflow & 7.0 \\
+YOLOv8n + ByteTrack (GPU) & 21.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Running the 4 dev clips at once on the same laptop, every frame analysed, 50--93\,\% of the frames were
+dropped. With the analyzers and the stabiliser estimate at 2\,fps, 9--39\,\% were dropped, both overflows
+were still detected and clip 4 raised 3 object events. On one clip the stabiliser needed 131\,ms per
+estimate with 4\,000 features; 1\,500 features gave the same track (2\,px) in 41\,ms. Evaluating the 8
+test clips with the object model took about 490\,s with every frame analysed and about 70\,s at 2\,fps.
+
+\section{Software quality}
+
+The subsystem has 210 automated tests (\texttt{pytest}), including end-to-end tests of the pipeline with
+synthetic video, tests of the test-set tools and of the evaluation script on a generated clip; the 3 tests
+on the real clips are opt-in because they take about a minute. Earlier, three rounds of cross-tests were
+written by other AI assistants against the documented behaviour. The code passes the \texttt{ruff} linter.
+Configuration errors (unknown analyzer, region with too few points, invalid rate) stop the service at
+start-up with a clear message.
+
+\section{Limitations and future work}
+\label{sec:cv-limits}
+
+\begin{itemize}
+  \item \textbf{No real footage.} All video results come from AI-generated clips, and the labels are
+        visual estimates. The next step is real tank video from the partner plant, with a photo of the clean
+        tank and a grey card in view, and hand-drawn foam masks for the frozen test frames.
+  \item \textbf{Foam method choice.} The reference method needs a clean tank at start-up and steady
+        light; a sudden change of light (clip 6) reads as foam until the reference is renewed.
+  \item \textbf{Foreign objects.} The river model finds about a third of the objects in the dev clip;
+        fine-tuning on tank frames with negative examples, and merging repeated events of the same object,
+        are planned.
+  \item \textbf{Water colour.} Absolute names (black versus dark grey, brown versus grey for dark water)
+        need samples from the plant and the operators' own colour names; the light-invariance result
+        assumes a grey card.
+  \item \textbf{Industry follow-ups.} Oil and grease sheen, and sludge floc assessment (which may be done
+        on a settling cylinder rather than on the tank surface), need data and are not part of this phase.
+\end{itemize}

@@ -6,6 +6,9 @@
 - `water_colour` analyzer: colour of the water body (foam, glare and sky left out), grey-card white balance
   (`white_ref`), named colour + Lab + hex in `/observations`, optional `water_colour_change` event.
   `scripts/eval_water_colour.py` scores it on the test set and under simulated light changes.
+- `water_colour.sample_step` (default 4: every 4th pixel, 42.6 -> 4.6 ms per frame, same colour).
+- Report chapter of the CV subsystem (English, LaTeX): `docs/report/cv_chapter.tex`, figures and the
+  scripts that make them (`make_figures.py`, `measure_dev.py`); preview `docs/report/cv_preview.pdf`.
 - `analyze_fps` / `detect_fps` / `analyze_warmup_frames` (per source or under `stream:`): analyzers and the
   object model run on fewer frames per second while the preview and evidence clips keep the camera rate.
   `Stabilizer.warp` reuses the last transform between analysed frames. Metrics: `frames_analysed`,

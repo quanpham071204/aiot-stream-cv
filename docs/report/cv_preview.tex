@@ -1,0 +1,22 @@
+% Stand-alone preview of the CV chapter. In the team report: copy the packages below into the preamble,
+% add docs/report/figures/ to \graphicspath, \input{cv_chapter} and add cv_refs.bib to the bibliography.
+%   latexmk -pdf cv_preview.tex
+\documentclass[12pt,a4paper]{report}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\begin{document}
+\input{cv_chapter}
+\bibliographystyle{plain}
+\bibliography{cv_refs}
+\end{document}
