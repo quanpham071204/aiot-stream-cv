@@ -19,6 +19,7 @@ test:
     stabilize: {ignore: [[[0, 280], [300, 195], [600, 105], [900, 25], [1280, 85], [1280, 380], [1000, 720], [260, 720], [0, 450]]], ignore_boxes: [[0, 340, 75, 425]]}
     analyzers:
       foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 280], [300, 195], [600, 105], [900, 25], [1280, 85], [1280, 380], [1000, 720], [260, 720], [0, 450]], "exclude": [[0, 340, 75, 425]], "smooth_tau_s": 0.12}
+      water_colour: {"polygon": [[0, 280], [300, 195], [600, 105], [900, 25], [1280, 85], [1280, 380], [1000, 720], [260, 720], [0, 450]], "exclude": [[0, 340, 75, 425]], "white_ref": [300, 40, 700, 130]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
          polygon: [[85, 256], [300, 195], [600, 105], [900, 25], [1280, 85], [1280, 380], [1000, 720], [260, 720], [85, 540]]}
@@ -29,6 +30,7 @@ test:
       foam_masks: testset/labels/g05_bot_lan   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
       overflow: []              # true overflow times (s); [] = none happens
       foreign_objects: 0        # number of distinct real objects that should raise an event
+      water_colour: ["grey"]   # PROVISIONAL, Claude's eye; any listed name counts as right
 
   - id: g06_nang_choi
     uri: data/gemini/6_nang_choi.mp4
@@ -36,6 +38,7 @@ test:
     stabilize: {ignore: [[[135, 300], [790, 38], [1275, 150], [1275, 310], [905, 720], [600, 720]]], ignore_boxes: []}
     analyzers:
       foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[135, 300], [790, 38], [1275, 150], [1275, 310], [905, 720], [600, 720]], "exclude": [], "smooth_tau_s": 0.12}
+      water_colour: {"polygon": [[135, 300], [790, 38], [1275, 150], [1275, 310], [905, 720], [600, 720]], "exclude": [], "white_ref": [250, 10, 700, 70]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
          polygon: [[135, 300], [790, 38], [1275, 150], [1275, 310], [905, 720], [600, 720]]}
@@ -46,6 +49,7 @@ test:
       foam_masks: testset/labels/g06_nang_choi   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
       overflow: []              # true overflow times (s); [] = none happens
       foreign_objects: 0        # number of distinct real objects that should raise an event
+      water_colour: ["black", "grey"]   # PROVISIONAL, Claude's eye; any listed name counts as right
 
   - id: g07_bot_xam
     uri: data/gemini/7_bot_xam.mp4
@@ -53,6 +57,7 @@ test:
     stabilize: {ignore: [[[30, 400], [300, 300], [600, 170], [780, 105], [1000, 140], [1280, 200], [1280, 590], [1230, 720], [390, 720], [30, 420]]], ignore_boxes: [[1120, 560, 1210, 650]]}
     analyzers:
       foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[30, 400], [300, 300], [600, 170], [780, 105], [1000, 140], [1280, 200], [1280, 590], [1230, 720], [390, 720], [30, 420]], "exclude": [[1120, 560, 1210, 650]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+      water_colour: {"polygon": [[30, 400], [300, 300], [600, 170], [780, 105], [1000, 140], [1280, 200], [1280, 590], [1230, 720], [390, 720], [30, 420]], "exclude": [[1120, 560, 1210, 650]], "white_ref": [600, 10, 1000, 90]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
          polygon: [[30, 400], [300, 300], [600, 170], [780, 105], [1000, 140], [1280, 200], [1280, 590], [1230, 720], [390, 720], [30, 420]]}
@@ -63,6 +68,7 @@ test:
       foam_masks: testset/labels/g07_bot_xam   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
       overflow: []              # true overflow times (s); [] = none happens
       foreign_objects: 0        # number of distinct real objects that should raise an event
+      water_colour: ["grey"]   # PROVISIONAL, Claude's eye; any listed name counts as right
 
   - id: g08_bot_vang_day
     uri: data/gemini/8_bot_vang_day.mp4
@@ -70,6 +76,7 @@ test:
     stabilize: {ignore: [[[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]]], ignore_boxes: []}
     analyzers:
       foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]], "exclude": [], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+      water_colour: {"polygon": [[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]], "exclude": [], "white_ref": [150, 40, 450, 130]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
          polygon: [[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]]}
@@ -80,6 +87,7 @@ test:
       foam_masks: testset/labels/g08_bot_vang_day   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
       overflow: []              # true overflow times (s); [] = none happens
       foreign_objects: 0        # number of distinct real objects that should raise an event
+      water_colour: ["black", "grey"]   # PROVISIONAL, Claude's eye; any listed name counts as right
 
   - id: g09_suc_khi_bot_kem
     uri: data/gemini/9_suc_khi_bot_kem.mp4
@@ -87,6 +95,7 @@ test:
     stabilize: {ignore: [[[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]]], ignore_boxes: [[980, 600, 1100, 720], [730, 680, 850, 720]]}
     analyzers:
       foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]], "exclude": [[980, 600, 1100, 720], [730, 680, 850, 720]], "smooth_tau_s": 0.12}
+      water_colour: {"polygon": [[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]], "exclude": [[980, 600, 1100, 720], [730, 680, 850, 720]], "white_ref": [100, 40, 600, 100]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
          polygon: [[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]]}
@@ -97,6 +106,7 @@ test:
       foam_masks: testset/labels/g09_suc_khi_bot_kem   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
       overflow: []              # true overflow times (s); [] = none happens
       foreign_objects: 0        # number of distinct real objects that should raise an event
+      water_colour: ["brown"]   # PROVISIONAL, Claude's eye; any listed name counts as right
 
   - id: g10_camera_lia
     uri: data/gemini/10_camera_lia.mp4
@@ -104,6 +114,7 @@ test:
     stabilize: {ignore: [[[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]]], ignore_boxes: [[1120, 560, 1210, 650]]}
     analyzers:
       foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]], "exclude": [[1120, 560, 1210, 650]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+      water_colour: {"polygon": [[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]], "exclude": [[1120, 560, 1210, 650]], "white_ref": [600, 20, 1000, 120]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
          polygon: [[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]]}
@@ -114,6 +125,7 @@ test:
       foam_masks: testset/labels/g10_camera_lia   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
       overflow: []              # true overflow times (s); [] = none happens
       foreign_objects: 0        # number of distinct real objects that should raise an event
+      water_colour: ["grey"]   # PROVISIONAL, Claude's eye; any listed name counts as right
 
   - id: g11_u_am
     uri: data/gemini/11_u_am.mp4
@@ -121,6 +133,7 @@ test:
     stabilize: {ignore: [[[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]]], ignore_boxes: [[1125, 565, 1195, 640]]}
     analyzers:
       foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]], "exclude": [[1125, 565, 1195, 640]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+      water_colour: {"polygon": [[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]], "exclude": [[1125, 565, 1195, 640]], "white_ref": [550, 30, 1000, 110]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
          polygon: [[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]]}
@@ -131,6 +144,7 @@ test:
       foam_masks: testset/labels/g11_u_am   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
       overflow: []              # true overflow times (s); [] = none happens
       foreign_objects: 0        # number of distinct real objects that should raise an event
+      water_colour: ["black", "grey"]   # PROVISIONAL, Claude's eye; any listed name counts as right
 
   - id: g12_khong_bot
     uri: data/gemini/12_khong_bot.mp4
@@ -138,6 +152,7 @@ test:
     stabilize: {ignore: [[[90, 225], [300, 165], [500, 115], [750, 75], [1000, 150], [1280, 320], [1280, 480], [1150, 720], [240, 720], [170, 520], [120, 350]]], ignore_boxes: [[1125, 565, 1195, 640]]}
     analyzers:
       foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[90, 225], [300, 165], [500, 115], [750, 75], [1000, 150], [1280, 320], [1280, 480], [1150, 720], [240, 720], [170, 520], [120, 350]], "exclude": [[1125, 565, 1195, 640]], "smooth_tau_s": 0.12}
+      water_colour: {"polygon": [[90, 225], [300, 165], [500, 115], [750, 75], [1000, 150], [1280, 320], [1280, 480], [1150, 720], [240, 720], [170, 520], [120, 350]], "exclude": [[1125, 565, 1195, 640]], "white_ref": [150, 40, 650, 110]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
          polygon: [[90, 225], [300, 165], [500, 115], [750, 75], [1000, 150], [1280, 320], [1280, 480], [1150, 720], [240, 720], [170, 520], [120, 350]]}
@@ -148,3 +163,4 @@ test:
       foam_masks: testset/labels/g12_khong_bot   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
       overflow: []              # true overflow times (s); [] = none happens
       foreign_objects: 0        # number of distinct real objects that should raise an event
+      water_colour: ["black", "grey"]   # PROVISIONAL, Claude's eye; any listed name counts as right

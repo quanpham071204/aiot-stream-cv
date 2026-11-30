@@ -59,6 +59,21 @@ Kết quả ngày 30/11/2026 (nhãn tạm, xem trên):
 
 Theo từng clip (mọi khung): g05 2,6; g06 5,6; g07 12,7; g08 2,8; g09 7,9; g10 8,6; g11 1,6; g12 0,1.
 
+### Màu nước
+
+```
+python scripts/eval_water_colour.py
+```
+
+- Nhãn `water_colour` trong manifest là màu Claude nhìn bằng mắt. Với nước rất tối, mắt không phân biệt được đen hay xám đậm, nên chấp nhận cả hai tên.
+- `white_ref` trong manifest là một mảng thành bể phía sau, dùng thay thẻ màu xám vì clip AI không có thẻ.
+
+Kết quả ngày 30/11/2026:
+- **Gọi đúng tên màu 7/8 clip.** Clip sai là `g09` (bể sục khí nước nâu): đo ra xám, vì nước tối và độ đậm màu 5,5, dưới ngưỡng 7.
+- **Khi giả lập đổi ánh sáng** (vàng, xanh, đèn huỳnh quang, tối đi 0,4 lần, sáng lên 1,8 lần):
+  - Có cân bằng theo thành bể: màu lệch ΔE 0,2–0,4 và giữ nguyên tên màu 100 %.
+  - Không cân bằng: lệch ΔE 7,5–11,8, tên màu chỉ giữ được 15–89 %.
+
 ## Gán nhãn bọt (labelme)
 
 1. Cài labelme trong venv: `pip install labelme`.

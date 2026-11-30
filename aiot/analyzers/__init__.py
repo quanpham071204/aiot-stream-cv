@@ -42,8 +42,9 @@ class Analyzer:
 def registry() -> dict[str, type[Analyzer]]:
     from .foam import FoamCoverage
     from .overflow import Overflow
+    from .water_colour import WaterColour
 
-    return {cls.name: cls for cls in (FoamCoverage, Overflow)}
+    return {cls.name: cls for cls in (FoamCoverage, Overflow, WaterColour)}
 
 
 def build_analyzers(cfg: Optional[dict]) -> list[Analyzer]:

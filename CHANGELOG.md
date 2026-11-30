@@ -3,6 +3,9 @@
 ## Unreleased – branch `quan/analyzers` (2026-11-22)
 
 ### Added (2026-11-30)
+- `water_colour` analyzer: colour of the water body (foam, glare and sky left out), grey-card white balance
+  (`white_ref`), named colour + Lab + hex in `/observations`, optional `water_colour_change` event.
+  `scripts/eval_water_colour.py` scores it on the test set and under simulated light changes.
 - `analyze_fps` / `detect_fps` / `analyze_warmup_frames` (per source or under `stream:`): analyzers and the
   object model run on fewer frames per second while the preview and evidence clips keep the camera rate.
   `Stabilizer.warp` reuses the last transform between analysed frames. Metrics: `frames_analysed`,

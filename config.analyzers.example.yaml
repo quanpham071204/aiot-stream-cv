@@ -29,6 +29,13 @@ sources:
         brighter_than_local: 8       # also count fairly colourless spots brighter than their surroundings (dull
                                     # grey-brown foam veins on dark water); remove to turn off
         kernel_px: 5                # speckle filter; use 3 when the camera is far and foam lines are thin
+      water_colour:
+        enabled: true
+        polygon: [[120, 80], [520, 80], [560, 400], [80, 400]]  # water surface (foam is left out automatically)
+        white_ref: [20, 20, 60, 50]  # box on an 18 % grey card screwed to the tank wall, in view: removes the
+                                     # colour and brightness of the light. Remove = raw colour (changes with light)
+        smooth_tau_s: 5              # seconds
+        confirm_s: 60                # water_colour_change event when the named colour changes for 60 s; remove = off
       overflow:
         enabled: true
         zone_id: tray_front

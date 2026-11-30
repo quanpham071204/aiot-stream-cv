@@ -281,9 +281,12 @@ class SourcePipeline:
         measurements: dict[str, dict] = {}
         events: list[tuple[str, dict]] = []
         ok: list[Analyzer] = []
+        foam_mask = None
         for a in self.analyzers:
             t0 = time.time()
             try:
+                if hasattr(a, "foam_mask"):            # water_colour: leave this frame's foam out of the water
+                    a.foam_mask = foam_mask
                 res = a.process(frame, t)
             except Exception as e:  # noqa: BLE001 - isolate analyzers from each other
                 log.exception("[%s] analyzer %s failed", self.source.source_id, a.name)
@@ -291,6 +294,8 @@ class SourcePipeline:
                 measurements[a.name] = {"status": "error", "error": str(e), "updated_at": iso(t)}
                 continue
             self._analyzer_ms[a.name].append((time.time() - t0) * 1000)
+            if a.name == "foam_coverage" and res.measurement and res.measurement.get("status") == "ok":
+                foam_mask = a.frame_mask(frame.shape)
             if res.measurement is not None:
                 measurements[a.name] = res.measurement
             events.extend((a.event_type or a.name, payload) for payload in res.events)

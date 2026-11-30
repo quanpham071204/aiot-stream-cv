@@ -1,4 +1,4 @@
-# Analyzers: foam coverage and overflow (wastewater tank, phase 1)
+# Analyzers: foam coverage, overflow and water colour (wastewater tank, phase 1)
 
 Branch `quan/analyzers`. Two OpenCV analyzers run on every processed frame, next to YOLO
 (object detection/tracking for foreign objects). They need no model and take 1–5 ms per frame.
@@ -104,6 +104,43 @@ foam_coverage:
 ```
 
 Unknown analyzer names or option names stop the service at start-up with a clear error.
+
+### Water colour (`water_colour`)
+
+```yaml
+water_colour:
+  polygon: [[130, 90], ...]     # water surface; foam (from foam_coverage) is left out automatically
+  exclude: [[x0, y0, x1, y1]]
+  white_ref: [x0, y0, x1, y1]   # box (or polygon) on an 18 % grey card on the tank wall; remove = raw colour
+  ref_L: 50                     # lightness the card is scaled to (50 = 18 % grey card)
+  normalize_brightness: true    # also cancel brighter / dimmer light, not only its colour
+  keep_darkest: 0.4             # water = darkest 40 % of the non-foam pixels (glare and sky are brighter)
+  smooth_tau_s: 5
+  confirm_s: 60                 # optional water_colour_change event (brown -> black...) after 60 s
+  cooldown_s: 300
+```
+
+`/observations` gets `water_colour`: `colour` (black / grey / brown / yellow / green / blue / red),
+`colour_vi`, `lab`, `chroma`, `hue_deg`, `hex`, `balanced` (true when the grey card was used).
+
+How it works: water pixels are the polygon minus foam, minus the brightest 60 % (glare, sky reflections) and
+the darkest 3 %. With `white_ref`, the colour of the light is removed with von Kries gains in linear RGB
+(the card must come out neutral grey) and the brightness is scaled so the card always has `ref_L`. The
+median Lab is named by lightness (< 22: black), chroma (< 7: grey) and hue angle (45-100: brown, or yellow
+when L >= 60; 100-200: green; 200-300: blue; else red). Thresholds were set on the dev clips 1-4 (clip 2:
+brown, L 43, chroma 11, hue 80; clips 1, 3, 4: grey, chroma 3-5).
+
+On the test set (`python scripts/eval_water_colour.py`, 8 clips, labels by eye):
+- named colour right on 7/8 clips; the miss is the brown aeration tank (`g09`), measured grey: its water is
+  dark (L 37) with chroma 5.5, under the grey threshold of 7;
+- simulated light changes applied to the whole frame (warm, cool, green, x0.4, x1.8): with the wall as white
+  reference the colour moved by Delta E 0.2-0.4 and the name never changed; without it Delta E 7.5-11.8 and
+  the name stayed only 15-89 % of the time.
+
+Limits: the AI clips have no grey card, so the wall stands in for it. Concrete is not neutral (warm in
+`g09`), so balancing on it also removes some of the water's own brown. The light test changes the whole
+frame the same way; a real sun patch on the water but not on the card is not covered. Black vs dark grey
+is a threshold on lightness and needs real tank samples (and the operators' names for the colours).
 
 ### Analysis rate (`analyze_fps`, `detect_fps`)
 
