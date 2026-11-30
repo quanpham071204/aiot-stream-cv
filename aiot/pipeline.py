@@ -23,8 +23,32 @@ log = logging.getLogger(__name__)
 class SourcePipeline:
     def __init__(self, source: StreamSource, tracker, rules: list[ZoneIntrusionRule], store: EventStore,
                  clips: Optional[ClipRecorder] = None, offline_grace_s: float = 10.0, stats_window: int = 1000,
-                 analyzers: Optional[list[Analyzer]] = None, stabilizer=None):
+                 analyzers: Optional[list[Analyzer]] = None, stabilizer=None,
+                 analyze_fps: Optional[float] = None, detect_fps: Optional[float] = None,
+                 analyze_warmup_frames: int = 10):
         self.source = source
+        # analyze_fps: run the analyzers (foam, overflow...) on at most this many frames per second; detect_fps:
+        # the same for the object detector and zone rules. The tank state changes over minutes, so 1-2 fps is
+        # enough for the analyzers; objects drifting past need more. Frames in between are only stabilised with
+        # the last transform and drawn with the last overlay, so the preview and evidence clips keep the camera
+        # rate. None = every frame. The first analyze_warmup_frames frames are always analysed, so references
+        # learnt from N frames (foam reference, overflow background) stay consecutive.
+        for name, v in (("analyze_fps", analyze_fps), ("detect_fps", detect_fps)):
+            if v is not None and not v > 0:
+                raise ValueError(f"{name} must be > 0 or None")
+        if analyze_warmup_frames < 0:
+            raise ValueError("analyze_warmup_frames must be >= 0")
+        self.analyze_fps, self.detect_fps = analyze_fps, detect_fps
+        self.analyze_warmup_frames = analyze_warmup_frames
+        self.frames_analysed = 0
+        self.frames_detected = 0
+        # optional hook called after every analysed frame with (observation, stabilised frame): evaluation scripts
+        self.on_observation = None
+        self._last_analysed_at: Optional[float] = None
+        self._last_detected_at: Optional[float] = None
+        self._last_tracks: list = []
+        self._last_drawn: list[Analyzer] = []
+        self._last_measurements: dict = {}
         # optional aiot.stabilize.Stabilizer: frames are warped onto the first frame's grid before the
         # detector, zone rules and analyzers see them, so ROIs drawn once stay on the water
         self.stabilizer = stabilizer
@@ -68,6 +92,14 @@ class SourcePipeline:
         if self.clips:
             self.clips.flush()
 
+    def run_until_end(self) -> None:
+        """Process in the calling thread until the source ends (recorded clips: evaluation and tests)."""
+        self._started_at = time.time()
+        self.source.start()
+        self._run()
+        if self.clips:
+            self.clips.flush()
+
     @property
     def finished(self) -> bool:
         return self.source.state == State.ENDED and self._thread is not None and not self._thread.is_alive()
@@ -88,6 +120,10 @@ class SourcePipeline:
             "uptime_s": round(time.time() - self._started_at, 1) if self._started_at else 0.0,
             "frames_received": received,
             "frames_processed": self.frames_processed,
+            "frames_analysed": self.frames_analysed,
+            "frames_detected": self.frames_detected,
+            "analyze_fps": self.analyze_fps,
+            "detect_fps": self.detect_fps,
             "frames_dropped": h["frames_dropped"],
             "drop_rate": round(h["frames_dropped"] / received, 3) if received else None,
             "input_fps": h["fps"],
@@ -125,61 +161,71 @@ class SourcePipeline:
                     break
                 continue
             t0 = time.time()
+            t = pkt.measured_at
+            analyse = self._due(t, self.analyze_fps, self._last_analysed_at, self.frames_analysed)
+            detect = self._due(t, self.detect_fps, self._last_detected_at, self.frames_detected)
             frame = pkt.frame
             if self.stabilizer is not None:
                 try:
-                    frame = self.stabilizer.apply(pkt.frame)
+                    # camera drift is slow: estimate at the analysis rate, reuse the transform in between
+                    frame = self.stabilizer.apply(pkt.frame) if analyse else self.stabilizer.warp(pkt.frame)
                 except Exception:  # noqa: BLE001 - a stabiliser fault must not stop detection
                     log.exception("[%s] stabilisation failed, using the raw frame", sid)
-            try:
-                tracks = self.tracker.update(frame)
-            except Exception as e:  # noqa: BLE001 - report, never treat as "nothing detected"
-                log.exception("[%s] inference failed", sid)
-                self.inference_errors += 1
-                self.latest_observation = {"source_id": sid, "status": "error", "error": str(e),
-                                           "measured_at": iso(pkt.measured_at)}
+            if not (analyse or detect):
+                self._show_only(frame, pkt)
                 continue
-            infer_ms = (time.time() - t0) * 1000
+            tracks, infer_ms = self._last_tracks, None
+            if detect:
+                try:
+                    tracks = self.tracker.update(frame)
+                except Exception as e:  # noqa: BLE001 - report, never treat as "nothing detected"
+                    log.exception("[%s] inference failed", sid)
+                    self.inference_errors += 1
+                    self.latest_observation = {"source_id": sid, "status": "error", "error": str(e),
+                                               "measured_at": iso(t)}
+                    continue
+                infer_ms = (time.time() - t0) * 1000
+                self._last_detected_at = t
+                self.frames_detected += 1
 
             # analyzers first: a zone with foam_max needs this frame's foam mask
-            measurements, analyzer_events, drawn = self._run_analyzers(frame, pkt.measured_at)
-            foam_mask = self._foam_mask(frame) if any(r.foam_max is not None for r in self.rules) else None
-            fired = [(rule, ev) for rule in self.rules
-                     for ev in rule.update(tracks, pkt.measured_at, foam_mask=foam_mask)]
+            measurements, analyzer_events, drawn = self._last_measurements, [], self._last_drawn
+            if analyse:
+                measurements, analyzer_events, drawn = self._run_analyzers(frame, t)
+                self._last_analysed_at = t
+                self.frames_analysed += 1
+            fired = []
+            if detect:
+                foam_mask = self._foam_mask(frame) if any(r.foam_max is not None for r in self.rules) else None
+                fired = [(rule, ev) for rule in self.rules for ev in rule.update(tracks, t, foam_mask=foam_mask)]
             alert_ids = set().union(*(r.inside_ids for r in self.rules)) if self.rules else set()
             annotated = draw(frame, tracks, [(r.zone_id, r.polygon) for r in self.rules], alert_ids)
             for a in drawn:
                 a.draw(annotated)
+            self._last_tracks, self._last_drawn, self._last_measurements = tracks, drawn, measurements
             if self.clips is not None:
-                self.clips.push(annotated, pkt.measured_at)
+                self.clips.push(annotated, t)
             for rule, payload in fired:
-                self._emit(rule.event_type, pkt.measured_at, payload, annotated)
+                self._emit(rule.event_type, t, payload, annotated)
             for event_type, payload in analyzer_events:
-                self._emit(event_type, pkt.measured_at, payload, annotated)
+                self._emit(event_type, t, payload, annotated)
 
-            done = time.time()
-            if self._last_done is not None and done > self._last_done:
-                inst = 1.0 / (done - self._last_done)
-                self.processing_fps = 0.9 * self.processing_fps + 0.1 * inst if self.processing_fps else inst
-            self._last_done = done
-            latency_ms = (done - pkt.received_at) * 1000
-            self.frames_processed += 1
-            self._infer_ms.append(infer_ms)
-            self._latency_ms.append(latency_ms)
-            self.latest_frame = annotated
+            latency_ms = self._frame_done(annotated, pkt)
+            if infer_ms is not None:
+                self._infer_ms.append(infer_ms)
             self.latest_observation = {
                 "source_id": sid,
                 "status": "ok",
                 "seq": pkt.seq,
-                "measured_at": iso(pkt.measured_at),
-                "counts": dict(Counter(t.cls_name for t in tracks)),
+                "measured_at": iso(t),
+                "counts": dict(Counter(tr.cls_name for tr in tracks)),
                 "tracks": [
-                    {"track_id": t.track_id, "class": t.cls_name, "confidence": round(t.conf, 3),
-                     "bbox": [round(v, 1) for v in t.bbox],
-                     "zones": [r.zone_id for r in self.rules if t.track_id in r.inside_ids]}
-                    for t in tracks
+                    {"track_id": tr.track_id, "class": tr.cls_name, "confidence": round(tr.conf, 3),
+                     "bbox": [round(v, 1) for v in tr.bbox],
+                     "zones": [r.zone_id for r in self.rules if tr.track_id in r.inside_ids]}
+                    for tr in tracks
                 ],
-                "infer_ms": round(infer_ms, 1),
+                "infer_ms": None if infer_ms is None else round(infer_ms, 1),
                 "latency_ms": round(latency_ms, 1),
                 "analyzers": measurements,
             }
@@ -187,6 +233,40 @@ class SourcePipeline:
                 self.latest_observation["camera"] = self.stabilizer.measurement()
             if "foam_coverage" in measurements:  # flat copy: the field the dashboard reads
                 self.latest_observation["foam_coverage"] = measurements["foam_coverage"]
+            if analyse and self.on_observation is not None:
+                self.on_observation(self.latest_observation, frame)
+
+    def _due(self, t: float, fps: Optional[float], last: Optional[float], done: int) -> bool:
+        if fps is None or done < self.analyze_warmup_frames:
+            return True
+        # 1 ms slack: 12 frames at 24 fps are 0.4999.. s apart in float, still one 2 fps step
+        return last is None or t - last >= 1.0 / fps - 1e-3
+
+    def _show_only(self, frame: np.ndarray, pkt) -> None:
+        """A frame between two analysed ones: last tracks, zones and analyzer overlays, no detection."""
+        alert_ids = set().union(*(r.inside_ids for r in self.rules)) if self.rules else set()
+        annotated = draw(frame, self._last_tracks, [(r.zone_id, r.polygon) for r in self.rules], alert_ids)
+        for a in self._last_drawn:
+            try:
+                a.draw(annotated)
+            except Exception:  # noqa: BLE001 - an overlay fault must not stop the preview
+                log.exception("[%s] analyzer %s draw failed", self.source.source_id, a.name)
+        if self.clips is not None:
+            self.clips.push(annotated, pkt.measured_at)
+        self._frame_done(annotated, pkt)
+
+    def _frame_done(self, annotated: np.ndarray, pkt) -> float:
+        """Bookkeeping for every frame shown (analysed or not); returns its latency in ms."""
+        done = time.time()
+        if self._last_done is not None and done > self._last_done:
+            inst = 1.0 / (done - self._last_done)
+            self.processing_fps = 0.9 * self.processing_fps + 0.1 * inst if self.processing_fps else inst
+        self._last_done = done
+        latency_ms = (done - pkt.received_at) * 1000
+        self.frames_processed += 1
+        self._latency_ms.append(latency_ms)
+        self.latest_frame = annotated
+        return latency_ms
 
     def _foam_mask(self, frame: np.ndarray) -> Optional[np.ndarray]:
         for a in self.analyzers:

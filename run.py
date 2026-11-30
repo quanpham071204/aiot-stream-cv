@@ -61,7 +61,11 @@ def build(cfg: dict) -> tuple[dict[str, SourcePipeline], EventStore]:
         pipelines[s["id"]] = SourcePipeline(source, tracker, rules, store, clips,
                                             offline_grace_s=st.get("offline_grace_s", 10.0),
                                             analyzers=build_analyzers(s.get("analyzers")),
-                                            stabilizer=build_stabilizer(s.get("stabilize")))
+                                            stabilizer=build_stabilizer(s.get("stabilize")),
+                                            analyze_fps=s.get("analyze_fps", st.get("analyze_fps")),
+                                            detect_fps=s.get("detect_fps", st.get("detect_fps")),
+                                            analyze_warmup_frames=s.get("analyze_warmup_frames",
+                                                                        st.get("analyze_warmup_frames", 10)))
     return pipelines, store
 
 

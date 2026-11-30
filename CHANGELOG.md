@@ -2,6 +2,17 @@
 
 ## Unreleased – branch `quan/analyzers` (2026-11-22)
 
+### Added (2026-11-30)
+- `analyze_fps` / `detect_fps` / `analyze_warmup_frames` (per source or under `stream:`): analyzers and the
+  object model run on fewer frames per second while the preview and evidence clips keep the camera rate.
+  `Stabilizer.warp` reuses the last transform between analysed frames. Metrics: `frames_analysed`,
+  `frames_detected`. `SourcePipeline.run_until_end` and `on_observation` hook for evaluation.
+- `foam_coverage.smooth_tau_s`: moving average in seconds (same result at any analysis rate).
+- Frozen test set `testset/` (8 clips never used for tuning, labels, frames to label),
+  `scripts/eval_testset.py` (one score for every analyzer / model on the same set),
+  `scripts/split_by_source.py` and `aiot/testset.py` (split image datasets by source, no augmented image in
+  test). See `testset/README.md`.
+
 ### Added (2026-11-29)
 - `foam_coverage` `method: reference`: per-pixel comparison with the clean tank (no false foam from sky
   reflections or turbid water); `polygon` (exact water outline) and `exclude` boxes.

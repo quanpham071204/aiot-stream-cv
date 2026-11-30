@@ -88,6 +88,14 @@ class Stabilizer:
             return frame
         return cv2.warpPerspective(frame, np.linalg.inv(h), frame.shape[1::-1])
 
+    def warp(self, frame: np.ndarray) -> np.ndarray:
+        """Warp with the last estimated transform, without estimating a new one (cheap: for frames that are
+        only displayed between two analysed frames)."""
+        shape = frame.shape[:2]
+        if self._shape != shape or np.allclose(self.h, np.eye(3)):
+            return frame
+        return cv2.warpPerspective(frame, np.linalg.inv(self.h), frame.shape[1::-1])
+
     @property
     def shift_px(self) -> float:
         return float(np.hypot(self.h[0, 2], self.h[1, 2]))

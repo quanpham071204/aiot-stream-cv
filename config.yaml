@@ -23,6 +23,8 @@ model:
 
 stream:
   buffer_size: 4              # frames; oldest dropped when inference is slower than the camera
+  # analyze_fps: 2            # analyse at most 2 frames/s (tank state changes over minutes); preview stays
+                              # at camera rate. Per source too. Unset = every frame. See docs/analyzers.md
   reconnect_initial_s: 1.0
   reconnect_max_s: 30.0       # exponential backoff cap
   stale_after_s: 3.0          # no frame for this long => source unhealthy

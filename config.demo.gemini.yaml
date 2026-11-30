@@ -21,6 +21,7 @@ sources:
         foam_below_conf: 0.5        # ... when confidence < 0.5 (aeration bursts, foam clumps)
     analyzers:
       foam_coverage:
+        smooth_tau_s: 0.12         # moving average in seconds: same result at 2 fps as at 24 fps
         method: reference          # starts on clean water: compare every pixel with the first 10 frames
         roi: [[0, 0], [945, 0], [1290, 720], [0, 720]]
         polygon: [[0, 0], [945, 0], [1290, 720], [0, 720]]
@@ -37,6 +38,7 @@ sources:
       ignore: [[[398, 92], [785, 92], [900, 165], [1020, 235], [1145, 320], [1160, 395], [1280, 400], [1280, 640],
                 [175, 690], [165, 600], [215, 450], [290, 345], [340, 230], [370, 150]]]
       ignore_boxes: [[1110, 560, 1210, 650]]
+      max_features: 1500         # 4000 took 131 ms per estimate here; 1500: 41 ms, same 2 px track
     zones:
       - id: tank_surface
         event_type: foreign_object
@@ -48,6 +50,7 @@ sources:
         foam_below_conf: 0.5        # ... when confidence < 0.5 (aeration bursts, foam clumps)
     analyzers:
       foam_coverage:
+        smooth_tau_s: 0.12         # moving average in seconds: same result at 2 fps as at 24 fps
         method: reference
         roi: [[398, 92], [785, 92], [1745, 700], [87, 700]]
         polygon: [[398, 92], [785, 92], [900, 165], [1020, 235], [1145, 320], [1160, 395], [1280, 400],
@@ -76,6 +79,7 @@ sources:
         foam_below_conf: 0.5        # ... when confidence < 0.5 (aeration bursts, foam clumps)
     analyzers:
       foam_coverage:
+        smooth_tau_s: 0.12         # moving average in seconds: same result at 2 fps as at 24 fps
         method: colour             # foam already at start: no clean reference, use the colour presets
         roi: [[30, 60], [1000, 60], [1000, 700], [30, 700]]
         polygon: [[45, 190], [200, 105], [380, 72], [540, 68], [880, 92], [975, 162], [700, 400], [480, 560],
@@ -105,6 +109,7 @@ sources:
         foam_below_conf: 0.5        # ... when confidence < 0.5 (aeration bursts, foam clumps)
     analyzers:
       foam_coverage:
+        smooth_tau_s: 0.12         # moving average in seconds: same result at 2 fps as at 24 fps
         method: colour
         roi: [[600, 145], [1220, 140], [1250, 700], [-394, 700]]
         polygon: [[0, 482], [600, 145], [1220, 140], [1245, 700], [0, 700]]
@@ -128,6 +133,8 @@ model:
 
 stream:
   buffer_size: 4
+  analyze_fps: 2               # foam / overflow on 2 frames/s (MVP); preview and clips keep 24 fps
+  # detect_fps: 5              # object model rate; unset = every frame (the async model skips anyway)
   stale_after_s: 3.0
   offline_grace_s: 10.0
 

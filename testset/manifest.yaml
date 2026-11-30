@@ -1,0 +1,150 @@
+# Fixed test set (frozen 30/11/2026). Read testset/README.md before changing anything here.
+#
+# Split by SOURCE VIDEO. 'dev' clips were used to choose thresholds; 'test' clips were never tuned on.
+# Do not move a clip from test to dev, do not change a threshold because of a test result: add a new
+# source instead. Real tank videos go in as new test entries (one entry per video, never cut across).
+version: 1
+frozen: 2026-11-30
+
+dev:     # thresholds of the reference / colour methods, overflow and model conf were chosen on these
+  - data/gemini/1_bot_nau.mp4
+  - data/gemini/2_be_suc_khi.mp4
+  - data/gemini/3_tran_be.mp4
+  - data/gemini/4_vat_la.mp4
+
+test:
+  - id: g05_bot_lan
+    uri: data/gemini/5_bot_lan_tu_nuoc_sach.mp4
+    origin: ai_generated      # clean water, then white/cream foam spreads from a pipe
+    stabilize: {ignore: [[[0, 280], [300, 195], [600, 105], [900, 25], [1280, 85], [1280, 380], [1000, 720], [260, 720], [0, 450]]], ignore_boxes: [[0, 340, 75, 425]]}
+    analyzers:
+      foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 280], [300, 195], [600, 105], [900, 25], [1280, 85], [1280, 380], [1000, 720], [260, 720], [0, 450]], "exclude": [[0, 340, 75, 425]], "smooth_tau_s": 0.12}
+    zones:
+      - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
+         polygon: [[85, 256], [300, 195], [600, 105], [900, 25], [1280, 85], [1280, 380], [1000, 720], [260, 720], [85, 540]]}
+    labels:
+      foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g05_bot_lan/)
+        source: claude_eye
+        at: {0.5: 0, 2.5: 1, 4.5: 13, 6.5: 24, 8.5: 31, 9.9: 33}
+      foam_masks: testset/labels/g05_bot_lan   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
+      overflow: []              # true overflow times (s); [] = none happens
+      foreign_objects: 0        # number of distinct real objects that should raise an event
+
+  - id: g06_nang_choi
+    uri: data/gemini/6_nang_choi.mp4
+    origin: ai_generated      # a few small still foam patches, strong sun from ~4 s
+    stabilize: {ignore: [[[135, 300], [790, 38], [1275, 150], [1275, 310], [905, 720], [600, 720]]], ignore_boxes: []}
+    analyzers:
+      foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[135, 300], [790, 38], [1275, 150], [1275, 310], [905, 720], [600, 720]], "exclude": [], "smooth_tau_s": 0.12}
+    zones:
+      - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
+         polygon: [[135, 300], [790, 38], [1275, 150], [1275, 310], [905, 720], [600, 720]]}
+    labels:
+      foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g06_nang_choi/)
+        source: claude_eye
+        at: {0.5: 1, 2.5: 1, 4.5: 1, 6.5: 1, 8.5: 1, 9.9: 1}
+      foam_masks: testset/labels/g06_nang_choi   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
+      overflow: []              # true overflow times (s); [] = none happens
+      foreign_objects: 0        # number of distinct real objects that should raise an event
+
+  - id: g07_bot_xam
+    uri: data/gemini/7_bot_xam.mp4
+    origin: ai_generated      # grey foam veins from the start
+    stabilize: {ignore: [[[30, 400], [300, 300], [600, 170], [780, 105], [1000, 140], [1280, 200], [1280, 590], [1230, 720], [390, 720], [30, 420]]], ignore_boxes: [[1120, 560, 1210, 650]]}
+    analyzers:
+      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[30, 400], [300, 300], [600, 170], [780, 105], [1000, 140], [1280, 200], [1280, 590], [1230, 720], [390, 720], [30, 420]], "exclude": [[1120, 560, 1210, 650]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+    zones:
+      - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
+         polygon: [[30, 400], [300, 300], [600, 170], [780, 105], [1000, 140], [1280, 200], [1280, 590], [1230, 720], [390, 720], [30, 420]]}
+    labels:
+      foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g07_bot_xam/)
+        source: claude_eye
+        at: {0.5: 22, 2.5: 24, 4.5: 25, 6.5: 26, 8.5: 27, 9.9: 28}
+      foam_masks: testset/labels/g07_bot_xam   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
+      overflow: []              # true overflow times (s); [] = none happens
+      foreign_objects: 0        # number of distinct real objects that should raise an event
+
+  - id: g08_bot_vang_day
+    uri: data/gemini/8_bot_vang_day.mp4
+    origin: ai_generated      # thick yellow-brown foam spreads over most of the tank; slight zoom
+    stabilize: {ignore: [[[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]]], ignore_boxes: []}
+    analyzers:
+      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]], "exclude": [], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+    zones:
+      - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
+         polygon: [[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]]}
+    labels:
+      foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g08_bot_vang_day/)
+        source: claude_eye
+        at: {0.5: 20, 2.5: 28, 4.5: 45, 6.5: 65, 8.5: 78, 9.9: 80}
+      foam_masks: testset/labels/g08_bot_vang_day   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
+      overflow: []              # true overflow times (s); [] = none happens
+      foreign_objects: 0        # number of distinct real objects that should raise an event
+
+  - id: g09_suc_khi_bot_kem
+    uri: data/gemini/9_suc_khi_bot_kem.mp4
+    origin: ai_generated      # clean brown water, aeration domes, then a cream foam net
+    stabilize: {ignore: [[[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]]], ignore_boxes: [[980, 600, 1100, 720], [730, 680, 850, 720]]}
+    analyzers:
+      foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]], "exclude": [[980, 600, 1100, 720], [730, 680, 850, 720]], "smooth_tau_s": 0.12}
+    zones:
+      - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
+         polygon: [[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]]}
+    labels:
+      foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g09_suc_khi_bot_kem/)
+        source: claude_eye
+        at: {0.5: 0, 2.5: 1, 4.5: 15, 6.5: 35, 8.5: 43, 9.9: 45}
+      foam_masks: testset/labels/g09_suc_khi_bot_kem   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
+      overflow: []              # true overflow times (s); [] = none happens
+      foreign_objects: 0        # number of distinct real objects that should raise an event
+
+  - id: g10_camera_lia
+    uri: data/gemini/10_camera_lia.mp4
+    origin: ai_generated      # aeration rings; camera pans and zooms 291 px
+    stabilize: {ignore: [[[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]]], ignore_boxes: [[1120, 560, 1210, 650]]}
+    analyzers:
+      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]], "exclude": [[1120, 560, 1210, 650]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+    zones:
+      - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
+         polygon: [[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]]}
+    labels:
+      foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g10_camera_lia/)
+        source: claude_eye
+        at: {0.5: 12, 2.5: 25, 4.5: 35, 6.5: 42, 8.5: 45, 9.9: 47}
+      foam_masks: testset/labels/g10_camera_lia   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
+      overflow: []              # true overflow times (s); [] = none happens
+      foreign_objects: 0        # number of distinct real objects that should raise an event
+
+  - id: g11_u_am
+    uri: data/gemini/11_u_am.mp4
+    origin: ai_generated      # overcast, grey-blue foam from the start, sky reflection top right
+    stabilize: {ignore: [[[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]]], ignore_boxes: [[1125, 565, 1195, 640]]}
+    analyzers:
+      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]], "exclude": [[1125, 565, 1195, 640]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+    zones:
+      - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
+         polygon: [[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]]}
+    labels:
+      foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g11_u_am/)
+        source: claude_eye_rough
+        at: {0.5: 20, 2.5: 20, 4.5: 20, 6.5: 20, 8.5: 20, 9.9: 20}
+      foam_masks: testset/labels/g11_u_am   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
+      overflow: []              # true overflow times (s); [] = none happens
+      foreign_objects: 0        # number of distinct real objects that should raise an event
+
+  - id: g12_khong_bot
+    uri: data/gemini/12_khong_bot.mp4
+    origin: ai_generated      # no foam: ripples, floating leaves, sky and branch reflections
+    stabilize: {ignore: [[[90, 225], [300, 165], [500, 115], [750, 75], [1000, 150], [1280, 320], [1280, 480], [1150, 720], [240, 720], [170, 520], [120, 350]]], ignore_boxes: [[1125, 565, 1195, 640]]}
+    analyzers:
+      foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[90, 225], [300, 165], [500, 115], [750, 75], [1000, 150], [1280, 320], [1280, 480], [1150, 720], [240, 720], [170, 520], [120, 350]], "exclude": [[1125, 565, 1195, 640]], "smooth_tau_s": 0.12}
+    zones:
+      - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
+         polygon: [[90, 225], [300, 165], [500, 115], [750, 75], [1000, 150], [1280, 320], [1280, 480], [1150, 720], [240, 720], [170, 520], [120, 350]]}
+    labels:
+      foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g12_khong_bot/)
+        source: claude_eye
+        at: {0.5: 0, 2.5: 0, 4.5: 0, 6.5: 0, 8.5: 0, 9.9: 0}
+      foam_masks: testset/labels/g12_khong_bot   # labelme JSON per time, e.g. 4.5.json (optional, wins over foam_pct)
+      overflow: []              # true overflow times (s); [] = none happens
+      foreign_objects: 0        # number of distinct real objects that should raise an event

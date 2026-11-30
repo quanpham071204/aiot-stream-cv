@@ -68,6 +68,7 @@ analyzers:
     brighter_than_local: 8      # add dull foam veins brighter than their surroundings
     kernel_px: 5                # speckle filter; 3 for a far camera with thin foam lines
     smooth_alpha: 0.3           # exponential smoothing of the reported %
+    smooth_tau_s: 5             # or: smoothing time constant in s, the same at any analysis rate (wins)
     method: colour              # or reference: per-pixel comparison with the clean tank (see below)
     polygon: [[130, 90], ...]   # optional exact water outline; % is measured only inside it
     exclude: [[x0, y0, x1, y1]] # optional boxes left out (watermark, clock, water jet)
@@ -103,6 +104,32 @@ foam_coverage:
 ```
 
 Unknown analyzer names or option names stop the service at start-up with a clear error.
+
+### Analysis rate (`analyze_fps`, `detect_fps`)
+
+The tank state changes over minutes, so the MVP analyses 1-2 frames per second (industry review, 30/11/2026).
+The video is still read, drawn and recorded at the camera rate; only the analysis is sparse.
+
+```yaml
+stream:
+  analyze_fps: 2        # foam / overflow analyzers and camera-motion estimate: at most 2 frames/s
+  detect_fps: 5         # object model + zone rules; unset = every frame (objects drift past quickly)
+  analyze_warmup_frames: 10   # the first 10 frames are always analysed (clean-tank reference, overflow
+                              # background), so start-up learning does not stretch over 5 s
+```
+
+Both can be set per source too. Frames in between reuse the last camera transform, tracks and overlays.
+`/metrics` reports `frames_analysed` and `frames_detected` next to `frames_processed`.
+
+Things that count in frames, not seconds, get slower in time at a low rate: `overflow.confirm_frames: 3` is
+1.5 s at 2 fps, and `foam_coverage.smooth_alpha` lags 12x longer at 2 fps than at 24 fps. Use
+`smooth_tau_s` for the foam average.
+
+On the frozen test set (`testset/`, 8 clips) the foam MAE is the same at every frame, 2 fps and 1 fps
+(5.2 points) with `smooth_tau_s`; with `smooth_alpha: 0.3` it rose to 6.1 (2 fps) and 7.0 (1 fps). Running the
+4 demo clips at once on the laptop: frames dropped fell from 50-93 % (every frame) to 9-39 % with
+`analyze_fps: 2`, overflow still fired on both overflow clips, and the object clip gave 3 events (as before
+with the foam filter). The object model at 2 fps found none in that clip: keep `detect_fps` higher.
 
 ## How it works
 

@@ -39,6 +39,7 @@ No alert is raised: phase 1 only reports the measurement.
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -70,7 +71,8 @@ class FoamCoverage(Analyzer):
                  local_window_frac: float = 0.25, brighter_than_local: Optional[float] = None,
                  local_max_saturation: int = 80, method: str = "colour",
                  polygon: Optional[Sequence[Sequence[float]]] = None, exclude: Optional[Sequence] = None,
-                 ref_brighter: float = 30.0, ref_saturated: float = 30.0, ref_saturated_brighter: float = 20.0):
+                 ref_brighter: float = 30.0, ref_saturated: float = 30.0, ref_saturated_brighter: float = 20.0,
+                 smooth_tau_s: Optional[float] = None):
         if method not in ("colour", "reference"):
             raise ValueError("foam_coverage.method must be 'colour' or 'reference'")
         self.method = method
@@ -103,6 +105,11 @@ class FoamCoverage(Analyzer):
         self.brighter_than_water = float(brighter_than_water)
         self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_px, kernel_px)) if kernel_px > 1 else None
         self.smooth_alpha = float(smooth_alpha)
+        # smooth_tau_s: time constant of the moving average in seconds, the same at any analysis rate
+        # (smooth_alpha is per analysed frame, so at 2 fps it lags ~12x longer than at 24 fps). Wins when set.
+        if smooth_tau_s is not None and not smooth_tau_s >= 0:
+            raise ValueError("foam_coverage.smooth_tau_s must be >= 0 (0 = no smoothing)")
+        self.smooth_tau_s = None if smooth_tau_s is None else float(smooth_tau_s)
         if darker_than_local is not None and darker_than_local < 0:
             raise ValueError("foam_coverage.darker_than_local must be >= 0 (or omitted to turn it off)")
         if not 0 < local_window_frac <= 1:
@@ -311,6 +318,9 @@ class FoamCoverage(Analyzer):
             self._cal_mode, self._cal_samples = None, []
         raw = self.coverage(frame)
         a = self.smooth_alpha
+        if self.smooth_tau_s is not None and self._last_t is not None:
+            dt = max(0.0, t - self._last_t)
+            a = 1.0 if self.smooth_tau_s == 0 else 1.0 - math.exp(-dt / self.smooth_tau_s)
         stale = self._last_t is None or t - self._last_t > self.reset_after_s
         self.value = raw if self.value is None or stale else a * raw + (1 - a) * self.value
         self._last_t = t
