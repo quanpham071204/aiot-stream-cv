@@ -306,7 +306,10 @@ Mean & & \textbf{5.2} & & \\
 \end{table}
 
 The numbers above are from the 30/11 run against the visual labels. With the hand masks replacing the
-visual label at 6.5\,s, the mean MAE is 5.3 (run of 2/12/2026).
+visual label at 6.5\,s, the mean MAE is 5.1 (run of 2/12/2026). When painting, the author also
+redrew the tank edge on clips 8--11, where the first polygons left out part of the water surface (most
+on clip 10); the manifest now uses the corrected polygons. The visual labels at the other times were
+made with the old polygons and were not redone.
 
 \begin{table}[H]
 \centering
@@ -321,12 +324,12 @@ Clip & Hand mask & Visual label & System & IoU \\
 5 foam spreads & 25.3 & 24 & 20.9 & 0.68 \\
 6 sun glare & 1.3 & 1 & 7.5 & 0.02 \\
 7 grey foam & 39.2 & 26 & 34.1 & 0.39 \\
-8 thick yellow foam & 73.4 & 65 & 64.3 & 0.84 \\
-9 cream foam & 37.6 & 35 & 20.6 & 0.44 \\
-10 camera pans & 49.7 & 42 & 50.1 & 0.56 \\
-11 overcast & 24.7 & 20 & 21.7 & 0.30 \\
+8 thick yellow foam & 74.9 & 65 & 64.8 & 0.85 \\
+9 cream foam & 36.9 & 35 & 20.3 & 0.44 \\
+10 camera pans & 50.0 & 42 & 45.6 & 0.59 \\
+11 overcast & 24.4 & 20 & 21.5 & 0.30 \\
 \midrule
-Mean absolute difference to hand mask & & 5.5 & 6.5 & 0.46 \\
+Mean absolute difference to hand mask & & 5.6 & 7.1 & 0.47 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -399,8 +402,8 @@ one frame per second). The simulated lights change the whole frame in linear RGB
  & No white ref. & Wall as white ref. \\
 \midrule
 Correct colour name, 8 test clips & 7/8 & 7/8 \\
-$\Delta E_{76}$ under another light (mean of 8 clips) & 7.5--11.8 & \textbf{0.2--0.4} \\
-Same colour name under another light & 15--89\,\% & \textbf{100\,\%} \\
+$\Delta E_{76}$ under another light (mean of 8 clips) & 7.6--11.8 & \textbf{0.2--0.4} \\
+Same colour name under another light & 15--83\,\% & \textbf{100\,\%} \\
 \bottomrule
 \end{tabular}
 \end{table}

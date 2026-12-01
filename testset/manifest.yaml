@@ -73,13 +73,13 @@ test:
   - id: g08_bot_vang_day
     uri: data/gemini/8_bot_vang_day.mp4
     origin: ai_generated      # thick yellow-brown foam spreads over most of the tank; slight zoom
-    stabilize: {ignore: [[[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]]], ignore_boxes: []}
+    stabilize: {ignore: [[[9, 370], [426, 180], [651, 81], [1195, 218], [1150, 450], [1100, 720], [261, 720], [153, 596], [30, 440], [9, 397]]], ignore_boxes: []}
     analyzers:
-      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]], "exclude": [], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
-      water_colour: {"polygon": [[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]], "exclude": [], "white_ref": [150, 40, 450, 130]}   # white_ref: a patch of back wall
+      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[9, 370], [426, 180], [651, 81], [1195, 218], [1150, 450], [1100, 720], [261, 720], [153, 596], [30, 440], [9, 397]], "exclude": [], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+      water_colour: {"polygon": [[9, 370], [426, 180], [651, 81], [1195, 218], [1150, 450], [1100, 720], [261, 720], [153, 596], [30, 440], [9, 397]], "exclude": [], "white_ref": [150, 40, 450, 130]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
-         polygon: [[0, 350], [300, 240], [600, 95], [800, 100], [1000, 175], [1195, 215], [1150, 450], [1100, 720], [230, 720], [0, 420]]}
+         polygon: [[9, 370], [426, 180], [651, 81], [1195, 218], [1150, 450], [1100, 720], [261, 720], [153, 596], [30, 440], [9, 397]]}
     labels:
       foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g08_bot_vang_day/)
         source: claude_eye
@@ -92,13 +92,13 @@ test:
   - id: g09_suc_khi_bot_kem
     uri: data/gemini/9_suc_khi_bot_kem.mp4
     origin: ai_generated      # clean brown water, aeration domes, then a cream foam net
-    stabilize: {ignore: [[[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]]], ignore_boxes: [[980, 600, 1100, 720], [730, 680, 850, 720]]}
+    stabilize: {ignore: [[[0, 228], [880, 5], [1160, 45], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]]], ignore_boxes: [[980, 600, 1100, 720], [730, 680, 850, 720]]}
     analyzers:
-      foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]], "exclude": [[980, 600, 1100, 720], [730, 680, 850, 720]], "smooth_tau_s": 0.12}
-      water_colour: {"polygon": [[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]], "exclude": [[980, 600, 1100, 720], [730, 680, 850, 720]], "white_ref": [100, 40, 600, 100]}   # white_ref: a patch of back wall
+      foam_coverage: {"method": "reference", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[0, 228], [880, 5], [1160, 45], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]], "exclude": [[980, 600, 1100, 720], [730, 680, 850, 720]], "smooth_tau_s": 0.12}
+      water_colour: {"polygon": [[0, 228], [880, 5], [1160, 45], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]], "exclude": [[980, 600, 1100, 720], [730, 680, 850, 720]], "white_ref": [100, 40, 600, 100]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
-         polygon: [[0, 230], [400, 140], [800, 30], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]]}
+         polygon: [[0, 228], [880, 5], [1160, 45], [1280, 50], [1280, 300], [1200, 450], [1080, 720], [430, 720], [0, 410]]}
     labels:
       foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g09_suc_khi_bot_kem/)
         source: claude_eye
@@ -111,13 +111,13 @@ test:
   - id: g10_camera_lia
     uri: data/gemini/10_camera_lia.mp4
     origin: ai_generated      # aeration rings; camera pans and zooms 291 px
-    stabilize: {ignore: [[[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]]], ignore_boxes: [[1120, 560, 1210, 650]]}
+    stabilize: {ignore: [[[124, 402], [124, 720], [1221, 720], [1237, 451], [1240, 265], [622, 149]]], ignore_boxes: [[1120, 560, 1210, 650]]}
     analyzers:
-      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]], "exclude": [[1120, 560, 1210, 650]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
-      water_colour: {"polygon": [[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]], "exclude": [[1120, 560, 1210, 650]], "white_ref": [600, 20, 1000, 120]}   # white_ref: a patch of back wall
+      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[124, 402], [124, 720], [1221, 720], [1237, 451], [1240, 265], [622, 149]], "exclude": [[1120, 560, 1210, 650]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+      water_colour: {"polygon": [[124, 402], [124, 720], [1221, 720], [1237, 451], [1240, 265], [622, 149]], "exclude": [[1120, 560, 1210, 650]], "white_ref": [600, 20, 1000, 120]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
-         polygon: [[250, 355], [600, 155], [1000, 215], [1280, 265], [1280, 720], [880, 720], [800, 620], [600, 525], [400, 435]]}
+         polygon: [[124, 402], [124, 720], [1221, 720], [1237, 451], [1240, 265], [622, 149]]}
     labels:
       foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g10_camera_lia/)
         source: claude_eye
@@ -130,13 +130,13 @@ test:
   - id: g11_u_am
     uri: data/gemini/11_u_am.mp4
     origin: ai_generated      # overcast, grey-blue foam from the start, sky reflection top right
-    stabilize: {ignore: [[[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]]], ignore_boxes: [[1125, 565, 1195, 640]]}
+    stabilize: {ignore: [[[100, 325], [300, 270], [347, 256], [1134, 40], [1280, 63], [1280, 720], [195, 720], [140, 500]]], ignore_boxes: [[1125, 565, 1195, 640]]}
     analyzers:
-      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]], "exclude": [[1125, 565, 1195, 640]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
-      water_colour: {"polygon": [[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]], "exclude": [[1125, 565, 1195, 640]], "white_ref": [550, 30, 1000, 110]}   # white_ref: a patch of back wall
+      foam_coverage: {"method": "colour", "roi": [[0, 0], [1280, 0], [1280, 720], [0, 720]], "polygon": [[100, 325], [300, 270], [347, 256], [1134, 40], [1280, 63], [1280, 720], [195, 720], [140, 500]], "exclude": [[1125, 565, 1195, 640]], "smooth_tau_s": 0.12, "colors": ["white", "brown", "grey", "shadow"], "darker_than_local": 10, "brighter_than_local": 8}
+      water_colour: {"polygon": [[100, 325], [300, 270], [347, 256], [1134, 40], [1280, 63], [1280, 720], [195, 720], [140, 500]], "exclude": [[1125, 565, 1195, 640]], "white_ref": [550, 30, 1000, 110]}   # white_ref: a patch of back wall
     zones:
       - {id: tank_surface, event_type: foreign_object, min_dwell_s: 1.0, lost_timeout_s: 2.0, foam_max: 0.4, foam_below_conf: 0.5,
-         polygon: [[100, 325], [300, 270], [500, 225], [700, 170], [900, 110], [1100, 65], [1280, 45], [1280, 720], [195, 720], [140, 500]]}
+         polygon: [[100, 325], [300, 270], [347, 256], [1134, 40], [1280, 63], [1280, 720], [195, 720], [140, 500]]}
     labels:
       foam_pct:                 # PROVISIONAL: Claude's visual estimate, replace with masks (labels/g11_u_am/)
         source: claude_eye_rough
