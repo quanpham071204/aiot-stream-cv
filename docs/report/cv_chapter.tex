@@ -262,12 +262,13 @@ test & 10 & aeration rings, camera pans and zooms by 291\,px \\
 \end{tabular}
 \end{table}
 
-\paragraph{Labels.} No hand-drawn foam masks exist yet. The foam labels are visual estimates (by the AI
-assistant used in the project) at 6 times per clip, and the water colour labels are visual names; for
-very dark water both ``black'' and ``grey'' are accepted. These labels are provisional: the frames to
-label are exported in \texttt{testset/frames/}, and the evaluation script uses polygon masks drawn
-with labelme as soon as they exist. On the 29 real photos, two independent visual estimates differed
-by 6.9 points on average, which gives the scale of the label noise.
+\paragraph{Labels.} The foam labels are visual estimates (by the AI assistant used in the project) at
+6 times per clip, and the water colour labels are visual names; for very dark water both ``black'' and
+``grey'' are accepted. To check the visual labels, the author painted the foam by hand on one frame
+(6.5\,s) of each test clip that contains foam (7 frames, \texttt{testset/labels/<clip>/6.5.png}); a
+painted or labelme mask replaces the visual label at its time in the evaluation script.
+Table~\ref{tab:cv-handmask} compares them. On the 29 real photos, two independent visual estimates
+differed by 6.9 points on average, which gives the scale of the label noise.
 
 \paragraph{Metrics.} Foam: mean absolute error (MAE) of the coverage in percentage points, scored with
 the value the dashboard shows at the label time (the last analysed frame at or before it). Overflow and
@@ -303,6 +304,38 @@ Mean & & \textbf{5.2} & & \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+The numbers above are from the 30/11 run against the visual labels. With the hand masks replacing the
+visual label at 6.5\,s, the mean MAE is 5.3 (run of 2/12/2026).
+
+\begin{table}[H]
+\centering
+\caption{Hand-painted foam masks at 6.5\,s against the visual label and the system (every frame
+analysed, \texttt{scripts/eval\_testset.py}, 2/12/2026). Coverage in \% of the tank surface; IoU of
+the system foam mask with the hand mask inside the tank polygon.}
+\label{tab:cv-handmask}
+\begin{tabular}{lrrrr}
+\toprule
+Clip & Hand mask & Visual label & System & IoU \\
+\midrule
+5 foam spreads & 25.3 & 24 & 20.9 & 0.68 \\
+6 sun glare & 1.3 & 1 & 7.5 & 0.02 \\
+7 grey foam & 39.2 & 26 & 34.1 & 0.39 \\
+8 thick yellow foam & 73.4 & 65 & 64.3 & 0.84 \\
+9 cream foam & 37.6 & 35 & 20.6 & 0.44 \\
+10 camera pans & 49.7 & 42 & 50.1 & 0.56 \\
+11 overcast & 24.7 & 20 & 21.7 & 0.30 \\
+\midrule
+Mean absolute difference to hand mask & & 5.5 & 6.5 & 0.46 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The visual labels are below the hand masks on all 7 frames (by 0.3--13.2 points), so the errors in
+Table~\ref{tab:cv-foam} are of the right size but the visual labels lean low. The IoU shows where the
+total hides mistakes: on clip 11 the system total is within 3 points but only 30\,\% of the foam area
+overlaps, and on clip 6 the 7.5\,\% it reports is almost entirely sun glare (IoU 0.02). Clip 12 has no
+foam and was not painted.
 
 Figure~\ref{fig:cv-foam} shows the masks on clips 5--10. The choice of method matters more than any
 threshold. The colour method reports 31--47\,\% foam on a clean tank (clips 5, 6, 9 and 12), because sky
@@ -451,9 +484,10 @@ start-up with a clear message.
 \label{sec:cv-limits}
 
 \begin{itemize}
-  \item \textbf{No real footage.} All video results come from AI-generated clips, and the labels are
-        visual estimates. The next step is real tank video from the partner plant, with a photo of the clean
-        tank and a grey card in view, and hand-drawn foam masks for the frozen test frames.
+  \item \textbf{No real footage.} All video results come from AI-generated clips, and most labels are
+        visual estimates (hand masks exist for 7 of the 48 frames). The next step is real tank video from the
+        partner plant, with a photo of the clean tank and a grey card in view, and hand masks for all frozen
+        test frames.
   \item \textbf{Foam method choice.} The reference method needs a clean tank at start-up and steady
         light; a sudden change of light (clip 6) reads as foam until the reference is renewed.
   \item \textbf{Foreign objects.} The river model finds about a third of the objects in the dev clip;

@@ -21,6 +21,7 @@ from pathlib import Path
 from statistics import mean
 
 import cv2
+import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,7 +90,8 @@ def evaluate(clip: dict, args, out: Path) -> dict:
     labels = clip.get("labels", {})
     times = sorted(float(t) for t in (labels.get("foam_pct", {}).get("at") or {}))
     mask_dir = ROOT / labels["foam_masks"] if labels.get("foam_masks") else None
-    mask_times = sorted(float(p.stem) for p in mask_dir.glob("*.json")) if mask_dir and mask_dir.is_dir() else []
+    mask_times = sorted({float(p.stem) for ext in ("*.json", "*.png") for p in mask_dir.glob(ext)}) \
+        if mask_dir and mask_dir.is_dir() else []
     times = sorted(set(times) | set(mask_times))
     fc_cfg = clip.get("analyzers", {}).get("foam_coverage")
     if fc_cfg is not None and args.smooth_tau is not None:
@@ -138,10 +140,17 @@ def evaluate(clip: dict, args, out: Path) -> dict:
         s = shown.get(x, {})
         truth, src, tiou = None, None, None
         mfile = mask_dir / f"{x:g}.json" if mask_dir else None
-        if mfile is not None and mfile.exists() and fc_cfg and s.get("shape") is not None:
+        pfile = mask_dir / f"{x:g}.png" if mask_dir else None   # painted mask: non-zero = foam
+        if mfile is not None and (mfile.exists() or pfile.exists()) and fc_cfg and s.get("shape") is not None:
             region = region if region is not None else region_mask(s["shape"], fc_cfg["polygon"],
                                                                    fc_cfg.get("exclude", ()))
-            gt = labelme_mask(mfile, s["shape"])
+            if mfile.exists():
+                gt = labelme_mask(mfile, s["shape"])
+            else:
+                gt = cv2.imdecode(np.fromfile(str(pfile), np.uint8), cv2.IMREAD_GRAYSCALE) > 0
+                if gt.shape != s["shape"][:2]:
+                    gt = cv2.resize(gt.astype(np.uint8), (s["shape"][1], s["shape"][0]),
+                                    interpolation=cv2.INTER_NEAREST) > 0
             truth, src = coverage_pct(gt, region), "mask"
             if s.get("mask") is not None:
                 tiou = iou(s["mask"], gt, region)
