@@ -44,3 +44,15 @@
 - Codex A sửa analyzer/chọn cấu hình/kiểm chứng; gpt-6.1-terra bỏ CLI C4, thêm CLI/tests, review.
 - Quota trước/sau không xác định, không có công cụ usage; không cài thêm package.
 - Chưa kiểm camera thật/luồng dài/hiệu năng chuẩn hóa; không có bộ dò riêng bong bóng vàng lớn.
+
+
+## Kết quả T053-A sau phép đo cuối
+- PASS đủ 4 tiêu chí: holdout MAE Claude 13.740 -> 7.940, ΔAE xấu nhất +7.1;
+  7 mask video MAE 6.786 -> 6.986 (+.200), IoU .428943 -> .441372; 233 passed/3 skipped.
+- Giữ `surface_refine=True` mặc định đúng cấu hình chốt da01738, không sửa code sau đo cuối.
+- Video toàn tập hồi quy 5.1 -> 6.9; g06 MAE 5.3 -> 6.1, g12 .1 -> .4;
+  g07/g08/g11 xấu hơn. PASS chỉ theo ngưỡng đề, chưa chứng minh cải thiện tổng quát.
+- Dev MAE ref_pct tăng 5.836 -> 7.793 dù ref_claude giảm. Chưa giải quyết hết chói/bong bóng vàng lớn.
+- Đã tạo output/t053/truoc_sau.jpg sau phép đo cuối: 15 holdout +14 dev, mỗi hàng mặt bể/trước/sau.
+- Báo cáo <=60 dòng: AI/_nhom/cho-claude/T053-A-ketqua.md; chờ Codex B/Claude duyệt.
+- Quota sau không xác định; không push. Không đo lại holdout/video test để chỉnh.
