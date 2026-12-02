@@ -75,7 +75,7 @@ class FoamCoverage(Analyzer):
                  local_max_saturation: int = 80, method: str = "colour",
                  polygon: Optional[Sequence[Sequence[float]]] = None, exclude: Optional[Sequence] = None,
                  ref_brighter: float = 30.0, ref_saturated: float = 30.0, ref_saturated_brighter: float = 20.0,
-                 smooth_tau_s: Optional[float] = None, surface_refine: bool = True):
+                 smooth_tau_s: Optional[float] = None, surface_refine: bool = False):
         if method not in ("colour", "reference"):
             raise ValueError("foam_coverage.method must be 'colour' or 'reference'")
         self.method = method

@@ -67,3 +67,15 @@
 - Chốt trước khi đo holdout/video test đúng một lần. Nếu bất kỳ tiêu chí FAIL, chỉ tắt mặc định surface_refine trong commit riêng.
 - Codex A sửa analyzer/đo/đối chiếu; gpt-6.1-terra tests/review, gpt-6.1-sol chuẩn bị render artifact. Quota trước/sau không xác định (không có usage).
 - Không sửa ROI/nhãn/manifest/splits; không push. Chưa kiểm camera thật/luồng dài/hiệu năng chuẩn hóa; shadow guard vẫn là heuristic.
+
+## T054-A — kết quả phép đo cuối và fallback
+- KẾT QUẢ: FAIL. Chốt17b3c5b trước đo; đúng1 lượt holdout và1 lượt video, không chỉnh lại ngưỡng sau đo.
+- Synthetic70% bóng30→100%; holdout MAE Claude8.300<=8.5, ref_pct6.273; không ảnh nào xấu>10 so9e80d44.
+- Video ứng viên C2 khớp T053: MAE7 mask6.986>6.8, IoU TB.441372; g08 vẫn.622 so baseline.824, không đạt cổng từng clip.
+- g06 MAE/max6.1/15.0 và g12.4/.7 không tăng soT053; bốn clip dev khớp T053, pytest ứng viên245 passed/3 skipped và Ruff đạt.
+- Theo đề, chỉ đổi mặc định surface_refine=False sau đánh giá. Chức năng C2 còn opt-in, số/masks T054 trong artifact là C2 bật.
+- Guard dense ứng viên không sửa được lớp bọt chưa đạt mật độ. Không dùng kết quả test để chỉnh tiếp; cần dữ liệu dev mới trước cải tiến tiếp.
+- Ảnh đối chiếu output/t054/video_7mask.jpg(7×4), truoc_sau.jpg(29×3) dựng từ mask đã lưu, không chạy lại nhận diện/chấm điểm.
+- Báo cáo AI/_nhom/cho-claude/T054-A-ketqua.md<=60 dòng, chờ B/Claude rà; quota sau không xác định. Không push.
+- Bản giao mặc định False: pytest245 passed/3 skipped(44.29s), log output/t054/pytest_fallback.log; diff-check đạt.
+- Đã xem preview cả hai montage; 21 IoU mask baseline/T053/C2 khớp JSON<1e-8, decode ảnh đủ7/29 hàng; output dùng ứng viên opt-in đã chấm.
