@@ -18,7 +18,7 @@ Khóa ngày 30/11/2026, theo góp ý của đại diện industry:
 |---|---|
 | `manifest.yaml` | Danh sách clip dev và test. Mỗi clip test có vùng đo, cấu hình analyzer, vùng vật lạ và nhãn |
 | `frames/<clip>/<giây>.jpg` | Khung hình tại các mốc cần gán nhãn (đã khử rung, đúng khung mà analyzer thấy) |
-| `labels/<clip>/<giây>.json` | Nhãn vùng bọt dạng labelme (chưa có; xem mục Gán nhãn) |
+| `labels/<clip>/<giây>.png` hoặc `.json` | Mặt nạ bọt vẽ tay (PNG, trắng = bọt) hoặc polygon labelme. Hiện có 7 mặt nạ chuẩn ở 6.5 s, xem mục Chuẩn vẽ nhãn bọt |
 
 Tập test hiện có 8 clip (clip 5–12 trong `data/gemini/`), đều là clip do AI tạo:
 
@@ -31,7 +31,7 @@ Tập test hiện có 8 clip (clip 5–12 trong `data/gemini/`), đều là clip
 
 Cả 8 clip đều không có vật lạ và không tràn, nên phần vật lạ và tràn ở đây chỉ đo **báo sai**.
 
-**Nhãn hiện tại là tạm thời:** `foam_pct` là % bọt Claude ước lượng bằng mắt tại 6 mốc mỗi clip (`source: claude_eye`), chưa phải nhãn chuẩn. Khi có file mask trong `labels/`, script dùng mask thay cho số ước lượng.
+**Nhãn:** `foam_pct` là % bọt Claude ước lượng bằng mắt tại 6 mốc mỗi clip (`source: claude_eye`), là nhãn tạm. Mốc nào có mặt nạ trong `labels/` thì script dùng mặt nạ (nhãn chuẩn). Hiện có mặt nạ ở mốc 6.5 s của g05–g11.
 
 ## Chạy đánh giá
 
@@ -73,6 +73,39 @@ Kết quả ngày 30/11/2026:
 - **Khi giả lập đổi ánh sáng** (vàng, xanh, đèn huỳnh quang, tối đi 0,4 lần, sáng lên 1,8 lần):
   - Có cân bằng theo thành bể: màu lệch ΔE 0,2–0,4 và giữ nguyên tên màu 100 %.
   - Không cân bằng: lệch ΔE 7,5–11,8, tên màu chỉ giữ được 15–89 %.
+
+## Chuẩn vẽ nhãn bọt (từ 2/12/2026)
+
+Bảy mặt nạ Quân vẽ tay ở giây 6.5 (`labels/<clip>/6.5.png`, clip g05–g11) là **mẫu chuẩn** của project. Mọi nhãn bọt về sau, như thêm khung hình hay video bể thật, phải vẽ theo đúng cách này và so lại với 7 mẫu trước khi dùng. Ảnh minh họa: `docs/report/figures/handmask_compare.jpg`.
+
+**Vẽ gì:**
+1. Chỉ tô **bọt phủ trên mặt nước**: trắng, kem, xám hoặc vàng nâu, kể cả bọt mỏng dạng gân hay lưới.
+2. **Chừa các lỗ nước** trong mạng bọt nếu lỗ to hơn khoảng đầu ngón tay trên màn hình điện thoại. Lỗ nhỏ hơn thì tô luôn.
+3. **Không tô** chỗ nắng chói, trời phản chiếu, gợn sóng sáng, thành bể, ống hay lan can.
+4. Chỉ tính phần **bên trong viền mặt bể**. Tô lố ra ngoài viền không sao, vì script tự cắt bỏ.
+
+**Viền mặt bể:** nếu viền vàng bỏ sót mặt nước hoặc lấn lên thành bể, vẽ lại cạnh đó bằng **nét xanh lá**, rồi sửa `polygon` của clip trong `manifest.yaml`. Đã làm vậy cho g08–g11 ngày 2/12. Một clip dùng chung một viền cho mọi analyzer và vùng vật lạ.
+
+**Cách nộp:**
+- Tô bằng **bút đỏ nét đặc** lên ảnh trong `frames/<clip>/<giây>.jpg`. Giữ nguyên kích thước 1280×720, không cắt, không xoay.
+- Lưu mặt nạ trắng/đen thành `labels/<clip>/<giây>.png`, trắng là bọt. Claude tách nét đỏ từ ảnh vẽ, hoặc dùng labelme như mục dưới.
+- Script dùng mặt nạ thay cho số ước lượng bằng mắt ở đúng mốc đó.
+
+**Dùng để làm gì:**
+- Đây là khung **test**, nên chỉ dùng để **đo**. Không chỉnh ngưỡng theo các mặt nạ này (quy tắc 2).
+- Muốn có nhãn để chỉnh ngưỡng thì vẽ thêm trên clip **dev** (clip 1–4) theo cùng chuẩn.
+
+**Ảnh so sánh hệ thống với nhãn vẽ tay:**
+
+```
+python scripts/eval_testset.py --warmup 10 --save-masks
+python docs/report/make_handmask_figure.py
+```
+
+**Kết quả ngày 2/12/2026** (7 mặt nạ, đo mọi khung):
+- Hệ thống lệch trung bình 7,1 điểm so với mặt nạ, IoU trung bình 0,47.
+- Số ước lượng bằng mắt luôn thấp hơn mặt nạ ở cả 7 khung, lệch trung bình 5,6 điểm.
+- MAE cả tập test, có kết hợp mặt nạ, là 5,1.
 
 ## Gán nhãn bọt (labelme)
 

@@ -154,6 +154,10 @@ def evaluate(clip: dict, args, out: Path) -> dict:
             truth, src = coverage_pct(gt, region), "mask"
             if s.get("mask") is not None:
                 tiou = iou(s["mask"], gt, region)
+                if args.save_masks:   # system mask at a hand-labelled time, for side-by-side figures
+                    d = out / "masks" / cid
+                    d.mkdir(parents=True, exist_ok=True)
+                    cv2.imencode(".png", (s["mask"] > 0).astype(np.uint8) * 255)[1].tofile(str(d / f"{x:g}.png"))
         elif x in {float(k) for k in labels.get("foam_pct", {}).get("at", {})}:
             truth = float({float(k): v for k, v in labels["foam_pct"]["at"].items()}[x])
             src = labels["foam_pct"].get("source", "?")
@@ -200,6 +204,7 @@ def main():
     ap.add_argument("--conf", type=float, default=0.20)
     ap.add_argument("--tol", type=float, default=2.0, help="event time tolerance (s)")
     ap.add_argument("--export-frames", action="store_true", help="save the label-time frames to testset/frames/")
+    ap.add_argument("--save-masks", action="store_true", help="save the system foam mask at hand-labelled times")
     ap.add_argument("--out", default=str(ROOT / "output" / "eval"))
     args = ap.parse_args()
 

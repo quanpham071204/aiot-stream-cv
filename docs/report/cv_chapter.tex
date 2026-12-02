@@ -338,7 +338,25 @@ The visual labels are below the hand masks on all 7 frames (by 0.3--13.2 points)
 Table~\ref{tab:cv-foam} are of the right size but the visual labels lean low. The IoU shows where the
 total hides mistakes: on clip 11 the system total is within 3 points but only 30\,\% of the foam area
 overlaps, and on clip 6 the 7.5\,\% it reports is almost entirely sun glare (IoU 0.02). Clip 12 has no
-foam and was not painted.
+foam and was not painted. Figure~\ref{fig:cv-handmask} shows each frame: on clip 11 the system takes a
+bright sky reflection (top right) for foam and misses the foam on the left half; on clip 9 it finds the
+foam veins but not the thinner cream foam between them.
+
+These seven masks are the labelling standard for the project: later masks (more frames, or real plant
+video) are painted the same way, and are reviewed against these examples. The rules are written in
+\texttt{testset/README.md}: paint only foam that covers the water (white, cream, grey or yellow),
+leave out the water holes inside a foam net that are larger than about a finger tip on screen, do not
+paint glare or sky reflections, and correct the tank edge when the drawn polygon misses part of the
+water surface. They are test frames, so they are used only to measure, never to tune thresholds.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth]{handmask_compare.jpg}
+\caption{Hand-painted foam (left, red) against the system (middle, blue) at 6.5\,s on the seven test
+clips with foam. Right: green where both agree, red where the system misses foam, blue where it reports
+foam that is not there. Yellow: tank polygon. (\texttt{docs/report/make\_handmask\_figure.py})}
+\label{fig:cv-handmask}
+\end{figure}
 
 Figure~\ref{fig:cv-foam} shows the masks on clips 5--10. The choice of method matters more than any
 threshold. The colour method reports 31--47\,\% foam on a clean tank (clips 5, 6, 9 and 12), because sky
