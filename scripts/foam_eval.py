@@ -41,7 +41,6 @@ def main() -> None:
     ap.add_argument("--rois", help="JSON: {image_name: {roi: [[fx, fy] x4], ref_pct: float}}")
     ap.add_argument("--darker-than-local", type=float, default=None, help="foam_coverage.darker_than_local")
     ap.add_argument("--brighter-than-local", type=float, default=None, help="foam_coverage.brighter_than_local")
-    ap.add_argument("--texture-min-std", type=float, default=None)
     ap.add_argument("--only", help="UTF-8 file with one image basename per line")
     ap.add_argument("--summary-only", action="store_true", help="write CSV and summary without montage or image rows")
     args = ap.parse_args()
@@ -73,9 +72,8 @@ def main() -> None:
         spec = rois.get(p.name, {})
         h, w = img.shape[:2]
         roi = [[fx * (w - 1), fy * (h - 1)] for fx, fy in spec["roi"]] if "roi" in spec else None
-        kwargs = {} if args.texture_min_std is None else {"texture_min_std": args.texture_min_std}
         fc = FoamCoverage(roi=roi, colors=args.colors, warp_size=TILE, darker_than_local=args.darker_than_local,
-                          brighter_than_local=args.brighter_than_local, **kwargs)
+                          brighter_than_local=args.brighter_than_local)
         pct = fc.coverage(img)
         ref = spec.get("ref_pct")
         claude = spec.get("ref_claude")
