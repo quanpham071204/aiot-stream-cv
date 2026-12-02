@@ -75,7 +75,7 @@ class FoamCoverage(Analyzer):
                  local_max_saturation: int = 80, method: str = "colour",
                  polygon: Optional[Sequence[Sequence[float]]] = None, exclude: Optional[Sequence] = None,
                  ref_brighter: float = 30.0, ref_saturated: float = 30.0, ref_saturated_brighter: float = 20.0,
-                 smooth_tau_s: Optional[float] = None, surface_refine: bool = False):
+                 smooth_tau_s: Optional[float] = None, surface_refine: bool = True):
         if method not in ("colour", "reference"):
             raise ValueError("foam_coverage.method must be 'colour' or 'reference'")
         self.method = method
@@ -288,6 +288,120 @@ class FoamCoverage(Analyzer):
     VEIN_CONTRAST = 24.0
     VEIN_SCALES = (7, 15, 31)
     MODE_BLEND = 0.5
+    AMBER_HUE_LO = 5
+    AMBER_HUE_HI = 30
+    AMBER_SAT_MIN = 75
+    AMBER_BRIGHT_SAT_MIN = 60
+    AMBER_HUE_TOL = 8
+    AMBER_SPONGE_ROUGH_MIN = 2.2
+    AMBER_BRIGHT_FRAC_MIN = 0.40
+    AMBER_MIN_AREA = 4
+    AMBER_SPONGE_MASK_MIN = 0.35
+
+    def _recover_dense_amber(self, mask: np.ndarray, shaded: np.ndarray, light: np.ndarray,
+                             hue: np.ndarray, sat: np.ndarray, valid: np.ndarray,
+                             cand_valid: np.ndarray, hi_cand: np.ndarray, lo_cand: np.ndarray,
+                             cand_frac: float) -> tuple[bool, np.ndarray]:
+        """Detect a dense yellow/amber foam sheet and recover shaded amber components."""
+        if not (self.method == "colour" and self.water_v is None
+                and cand_frac >= self.DENSE_COVERAGE and hi_cand.any() and lo_cand.any()):
+            return False, shaded
+        ksz = max(1, min(7, int(round(min(light.shape) * 0.06)) // 2 * 2 + 1))
+        sheet = (cv2.morphologyEx(hi_cand.astype(np.uint8), cv2.MORPH_OPEN,
+                                  cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ksz, ksz))) > 0
+                 if ksz > 1 else hi_cand)
+        sheet_frac = float(sheet[valid].mean())
+        h_hi, h_lo = float(np.median(hue[hi_cand])), float(np.median(hue[lo_cand]))
+        s_hi = float(np.median(sat[hi_cand]))
+        dense_amber = (sheet_frac >= 0.05
+                       and self.AMBER_HUE_LO <= h_hi <= self.AMBER_HUE_HI
+                       and self.AMBER_HUE_LO <= h_lo <= self.AMBER_HUE_HI
+                       and _hue_gap(h_hi, h_lo) <= self.AMBER_HUE_TOL
+                       and s_hi >= self.AMBER_BRIGHT_SAT_MIN)
+        if not dense_amber:
+            return False, shaded
+        dropped = (cand_valid & (mask == 0) & (sat >= self.AMBER_SAT_MIN)
+                   & (hue >= self.AMBER_HUE_LO) & (hue <= self.AMBER_HUE_HI))
+        if not dropped.any():
+            return True, shaded
+        d_cnt, d_lbl, d_stats, _ = cv2.connectedComponentsWithStats(dropped.astype(np.uint8))
+        d_rough = _component_roughness(light, dropped, d_lbl, d_cnt)
+        k5 = np.ones((5, 5), np.uint8)
+        dark_core = cv2.morphologyEx(((mask > 0) & lo_cand).astype(np.uint8), cv2.MORPH_OPEN, k5) > 0
+        dil_dark = cv2.dilate(dark_core.astype(np.uint8), k5) > 0
+        has_dark_core = float(dark_core[valid].mean()) >= 0.05
+        keep_d = np.zeros(d_cnt, bool)
+        for cid in range(1, d_cnt):
+            x, y, bw, bh, _ = d_stats[cid]
+            sl = (slice(y, y + bh), slice(x, x + bw))
+            cm = d_lbl[sl] == cid
+            keep_d[cid] = ((has_dark_core and bool((cm & dil_dark[sl]).any()))
+                           or d_rough[cid] >= 1.2
+                           or float(np.median(sat[sl][cm])) <= s_hi + 8)
+        return True, shaded | ((keep_d[d_lbl] & valid).astype(np.uint8) * 255)
+
+    def _recover_amber_pockets(self, mask: np.ndarray, result: np.ndarray, light: np.ndarray,
+                               hue: np.ndarray, sat: np.ndarray, valid: np.ndarray,
+                               cand_valid: np.ndarray) -> np.ndarray:
+        """Recover enclosed shaded pockets and rough spongy bands of amber foam in multi-mode tanks."""
+        bright = (result > 0) & valid
+        if not (bright.any() and float(bright[valid].mean()) >= 0.15):
+            return result
+        amber_bright_frac = float(
+            ((hue[bright] >= self.AMBER_HUE_LO) & (hue[bright] <= self.AMBER_HUE_HI)
+             & (sat[bright] >= self.AMBER_BRIGHT_SAT_MIN)).mean()
+        )
+        if amber_bright_frac < self.AMBER_BRIGHT_FRAC_MIN:
+            return result
+        amber_miss = (cand_valid & (result == 0)
+                      & (hue >= self.AMBER_HUE_LO) & (hue <= self.AMBER_HUE_HI)
+                      & (sat >= self.AMBER_SAT_MIN))
+        if not amber_miss.any():
+            return result
+        m_cnt, m_lbl, m_stats, _ = cv2.connectedComponentsWithStats(amber_miss.astype(np.uint8))
+        m_rough = _component_roughness(light, amber_miss, m_lbl, m_cnt)
+        k3 = np.ones((3, 3), np.uint8)
+        k5 = np.ones((5, 5), np.uint8)
+        miss_inner = cv2.erode(amber_miss.astype(np.uint8), k3) > 0
+        non_cand = valid & (~cand_valid)
+        h, w = result.shape
+        keep_m = np.zeros(m_cnt, bool)
+        for cid in range(1, m_cnt):
+            x, y, bw, bh, area = m_stats[cid]
+            if area < self.AMBER_MIN_AREA:
+                continue
+            y0, y1 = max(0, y - 2), min(h, y + bh + 2)
+            x0, x1 = max(0, x - 2), min(w, x + bw + 2)
+            sl = (slice(y0, y1), slice(x0, x1))
+            cm = m_lbl[sl] == cid
+            cm_u8 = cm.astype(np.uint8)
+            perim = (cv2.dilate(cm_u8, k3) > 0) & (~cm) & valid[sl]
+            nb_bright = (cv2.dilate(cm_u8, k5) > 0) & bright[sl]
+            if not nb_bright.any():
+                continue
+            tb = int((perim & bright[sl]).sum())
+            tw = int((perim & non_cand[sl]).sum())
+            if tb == 0:
+                continue
+            h_c = float(np.median(hue[sl][cm]))
+            h_b = float(np.median(hue[sl][nb_bright]))
+            s_b = float(np.median(sat[sl][nb_bright]))
+            if _hue_gap(h_c, h_b) > self.AMBER_HUE_TOL or s_b < self.AMBER_BRIGHT_SAT_MIN:
+                continue
+            enclosure = tb / max(tb + tw, 1)
+            cm_in = cm & miss_inner[sl]
+            l_std = float(light[sl][cm_in if cm_in.any() else cm].std())
+            enclosed_ok = enclosure >= 0.75 and (m_rough[cid] >= 1.2 or l_std >= 3.0)
+            sponge_ok = (enclosure >= 0.25 and tb >= 12
+                         and m_rough[cid] >= self.AMBER_SPONGE_ROUGH_MIN
+                         and l_std >= 5.0
+                         and float((mask[sl][cm] > 0).mean()) >= self.AMBER_SPONGE_MASK_MIN)
+            if enclosed_ok or sponge_ok:
+                keep_m[cid] = True
+        if keep_m.any():
+            rec = keep_m[m_lbl].astype(np.uint8) * 255
+            result = (result | rec) & (valid.astype(np.uint8) * 255)
+        return result
 
     def _refine_surface(self, mask: np.ndarray, surface: np.ndarray,
                         hsv: np.ndarray, shape: tuple) -> np.ndarray:
@@ -340,31 +454,40 @@ class FoamCoverage(Analyzer):
             if self.kernel is not None:
                 candidates = cv2.morphologyEx(candidates, cv2.MORPH_OPEN, self.kernel)
                 candidates = cv2.morphologyEx(candidates, cv2.MORPH_CLOSE, self.kernel)
-        dense = np.mean(candidates[valid] > 0) >= self.DENSE_COVERAGE and colour_gap < 5
+        hue, sat = hsv[:, :, 0], hsv[:, :, 1]
+        cand_valid = (candidates > 0) & valid
+        cand_frac = (float(cand_valid.sum()) / max(int(valid.sum()), 1)
+                     if region is not None else float(np.mean(cand_valid)))
+        dense_achromatic = cand_frac >= self.DENSE_COVERAGE and colour_gap < 5
+        hi_cand = cand_valid & (light > threshold)
+        lo_cand = cand_valid & (light <= threshold)
         # Restore low-saturation shade, but retain the local rejection of more
         # saturated brown-water cells even inside an otherwise dense layer.
-        shaded = candidates & ((hsv[:, :, 1] <= self.local_max_saturation).astype(np.uint8) * 255)
+        shaded = candidates & ((sat <= self.local_max_saturation).astype(np.uint8) * 255)
+        dense_amber, shaded = self._recover_dense_amber(
+            mask, shaded, light, hue, sat, valid, cand_valid, hi_cand, lo_cand, cand_frac
+        )
+        dense = dense_achromatic or dense_amber
         result = mask | shaded if dense else mask | (veins.astype(np.uint8) * 255)
-        if self.method == "reference":
+        if self.method == "reference" or dense:
             return result
         # Compute statistics inside the measured water region only. A nearly
         # closed foam layer and a single mode must not be split by force.
-        if dense:
-            return result
-        if not 0.02 < weight < 0.98:
-            return result
-        low_center, high_center = samples[~high].mean(), samples[high].mean()
-        gap = high_center - low_center
-        separation = weight * (1 - weight) * gap * gap / max(float(samples.var()), 1e-6)
-        lower = valid & (light <= threshold)
-        if gap >= self.MODE_GAP and separation >= self.MODE_SEPARATION:
-            matched = light[valid & (mask > 0)]
-            if matched.size and np.mean(mask[lower] > 0) >= 0.12:
-                cut, _ = cv2.threshold(matched, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-                hi = matched > cut
-                if hi.any() and (~hi).any() and matched[hi].mean() - matched[~hi].mean() >= 40:
-                    threshold = (1 - self.MODE_BLEND) * threshold + self.MODE_BLEND * cut
-            result &= ((light > threshold) & valid).astype(np.uint8) * 255
+        if 0.02 < weight < 0.98:
+            low_center, high_center = samples[~high].mean(), samples[high].mean()
+            gap = high_center - low_center
+            separation = weight * (1 - weight) * gap * gap / max(float(samples.var()), 1e-6)
+            lower = valid & (light <= threshold)
+            if gap >= self.MODE_GAP and separation >= self.MODE_SEPARATION:
+                matched = light[valid & (mask > 0)]
+                if matched.size and np.mean(mask[lower] > 0) >= 0.12:
+                    cut, _ = cv2.threshold(matched, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+                    hi = matched > cut
+                    if hi.any() and (~hi).any() and matched[hi].mean() - matched[~hi].mean() >= 40:
+                        threshold = (1 - self.MODE_BLEND) * threshold + self.MODE_BLEND * cut
+                result &= ((light > threshold) & valid).astype(np.uint8) * 255
+        if self.method == "colour" and self.water_v is None and not dense:
+            result = self._recover_amber_pockets(mask, result, light, hue, sat, valid, cand_valid)
         return result
 
     def frame_mask(self, shape: tuple) -> Optional[np.ndarray]:
@@ -432,6 +555,41 @@ class FoamCoverage(Analyzer):
             cv2.polylines(frame, [self.roi.astype(np.int32)], True, (255, 200, 0), 2)
         if self.value is not None:
             cv2.putText(frame, f"foam {self.value:.1f}%", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 200, 0), 2)
+
+
+def _hue_gap(h1: float, h2: float) -> float:
+    """Circular OpenCV hue distance in [0, 90] (OpenCV hue wraps at 180)."""
+    diff = abs(float(h1) - float(h2)) % 180.0
+    return min(diff, 180.0 - diff)
+
+
+def _component_roughness(light: np.ndarray, binary: np.ndarray, labels: np.ndarray, count: int) -> np.ndarray:
+    """Mean adjacent |dL| per connected component 1..count-1 (eroded interior first, full fallback)."""
+    if count <= 1:
+        return np.zeros(max(count, 1), dtype=np.float64)
+    lf = light.astype(np.float32)
+    dh = np.abs(lf[:, 1:] - lf[:, :-1])
+    dv = np.abs(lf[1:, :] - lf[:-1, :])
+    lh, lv = labels[:, :-1], labels[:-1, :]
+    same_h = (lh > 0) & (labels[:, 1:] == lh)
+    same_v = (lv > 0) & (labels[1:, :] == lv)
+
+    def _edge_stats(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        eh = same_h & mask[:, :-1] & mask[:, 1:]
+        ev = same_v & mask[:-1, :] & mask[1:, :]
+        sums = np.bincount(lh[eh], weights=dh[eh], minlength=count) + np.bincount(
+            lv[ev], weights=dv[ev], minlength=count
+        )
+        cnts = np.bincount(lh[eh], minlength=count) + np.bincount(lv[ev], minlength=count)
+        return sums, cnts
+
+    inner = cv2.erode(binary.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    sums_in, cnts_in = _edge_stats(inner)
+    sums_all, cnts_all = _edge_stats(binary > 0)
+    use_in = cnts_in > 0
+    cnts = np.where(use_in, cnts_in, cnts_all)
+    sums = np.where(use_in, sums_in, sums_all)
+    return np.where(cnts > 0, sums / np.maximum(cnts, 1), 0.0)
 
 
 def _hsv_range(c) -> tuple[np.ndarray, np.ndarray]:

@@ -1,0 +1,1150 @@
+{
+  "max_trials": 5,
+  "trials": [
+    {
+      "id": "C1",
+      "params": {
+        "AMBER_HUE_LO": 5,
+        "AMBER_HUE_HI": 30,
+        "AMBER_SAT_MIN": 75,
+        "AMBER_BRIGHT_SAT_MIN": 60,
+        "AMBER_HUE_TOL": 8,
+        "AMBER_SPONGE_ROUGH_MIN": null,
+        "AMBER_BRIGHT_FRAC_MIN": 0.0,
+        "AMBER_MIN_AREA": 1,
+        "AMBER_SPONGE_MASK_MIN": null,
+        "global_close_on_recover": true
+      },
+      "synthetic": {
+        "yellow_shadow_all_pass": true,
+        "yellow_shadow_min_cov": 100.0,
+        "yellow_shadow_cases": 72,
+        "partial_textured_yellow": [
+          {
+            "sat": 80,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 110,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 130,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          }
+        ],
+        "partial_textured_yellow_all_pass": true,
+        "flat_brown_water_veins": [
+          {
+            "water_sat": 110,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 110,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          }
+        ],
+        "flat_brown_water_veins_all_pass": true,
+        "brown_water_cell": {
+          "coverage_with_cell": 93.802,
+          "uniform_coverage": 100.0,
+          "pass": true
+        }
+      },
+      "dev": {
+        "ref_claude": {
+          "mae": 8.828571428571427,
+          "bias": 5.885714285714284
+        },
+        "ref_pct": {
+          "mae": 7.7285714285714295,
+          "bias": -2.1857142857142855
+        }
+      },
+      "rows": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "foam_pct": 76.0,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "foam_pct": 29.8,
+          "ref_claude": 15,
+          "ref_pct": 20
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "foam_pct": 41.0,
+          "ref_claude": 40,
+          "ref_pct": 55
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "foam_pct": 44.2,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "foam_pct": 88.9,
+          "ref_claude": 85,
+          "ref_pct": 90
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "foam_pct": 84.3,
+          "ref_claude": 65,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "foam_pct": 65.2,
+          "ref_claude": 50,
+          "ref_pct": 80
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "foam_pct": 50.1,
+          "ref_claude": 30,
+          "ref_pct": 35
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "foam_pct": 44.5,
+          "ref_claude": 40,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "foam_pct": 59.6,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "foam_pct": 67.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "foam_pct": 53.6,
+          "ref_claude": 45,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "foam_pct": 69.3,
+          "ref_claude": 75,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "foam_pct": 90.8,
+          "ref_claude": 97,
+          "ref_pct": 95
+        }
+      ],
+      "dev_video": [
+        {
+          "id": "gemini1_bot_nau",
+          "samples": 20,
+          "baseline_check_max_diff": 3.9,
+          "vs_baseline_max_increase": 3.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 2.005,
+          "vs_t054_optin_max_increase": 0.2,
+          "vs_t054_optin_min_change": -0.1,
+          "vs_t054_optin_mean_change": 0.015,
+          "clean_max_pct": 0.2
+        },
+        {
+          "id": "gemini2_be_suc_khi",
+          "samples": 20,
+          "baseline_check_max_diff": 2.9,
+          "vs_baseline_max_increase": 2.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 1.64,
+          "vs_t054_optin_max_increase": 0.1,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.005,
+          "clean_max_pct": 0.3
+        },
+        {
+          "id": "gemini3_tran_be",
+          "samples": 29,
+          "baseline_check_max_diff": 12.1,
+          "vs_baseline_max_increase": 2.0,
+          "vs_baseline_min_change": -0.5,
+          "vs_baseline_mean_change": 1.1517,
+          "vs_t054_optin_max_increase": 12.1,
+          "vs_t054_optin_min_change": -0.4,
+          "vs_t054_optin_mean_change": 0.4172,
+          "clean_max_pct": null
+        },
+        {
+          "id": "gemini4_vat_la",
+          "samples": 29,
+          "baseline_check_max_diff": 3.8,
+          "vs_baseline_max_increase": 3.8,
+          "vs_baseline_min_change": 2.5,
+          "vs_baseline_mean_change": 2.9207,
+          "vs_t054_optin_max_increase": 0.0,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.0,
+          "clean_max_pct": null
+        }
+      ],
+      "source_sha256": "082df87581bf4250a16586bc011f9b82875541a4f95e8a5762d1f4ec90eadbfe",
+      "measured_at_utc": "2026-12-02T08:43:36.612411+00:00"
+    },
+    {
+      "id": "C2",
+      "params": {
+        "AMBER_HUE_LO": 5,
+        "AMBER_HUE_HI": 30,
+        "AMBER_SAT_MIN": 75,
+        "AMBER_BRIGHT_SAT_MIN": 60,
+        "AMBER_HUE_TOL": 8,
+        "AMBER_SPONGE_ROUGH_MIN": 2.2,
+        "AMBER_BRIGHT_FRAC_MIN": 0.0,
+        "AMBER_MIN_AREA": 1,
+        "AMBER_SPONGE_MASK_MIN": null,
+        "global_close_on_recover": true
+      },
+      "synthetic": {
+        "yellow_shadow_all_pass": true,
+        "yellow_shadow_min_cov": 100.0,
+        "yellow_shadow_cases": 72,
+        "partial_textured_yellow": [
+          {
+            "sat": 80,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 110,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 130,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          }
+        ],
+        "partial_textured_yellow_all_pass": true,
+        "flat_brown_water_veins": [
+          {
+            "water_sat": 110,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 110,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          }
+        ],
+        "flat_brown_water_veins_all_pass": true,
+        "brown_water_cell": {
+          "coverage_with_cell": 93.802,
+          "uniform_coverage": 100.0,
+          "pass": true
+        }
+      },
+      "dev": {
+        "ref_claude": {
+          "mae": 8.878571428571428,
+          "bias": 5.935714285714284
+        },
+        "ref_pct": {
+          "mae": 7.750000000000001,
+          "bias": -2.1357142857142857
+        }
+      },
+      "rows": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "foam_pct": 76.0,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "foam_pct": 29.8,
+          "ref_claude": 15,
+          "ref_pct": 20
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "foam_pct": 41.0,
+          "ref_claude": 40,
+          "ref_pct": 55
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "foam_pct": 44.2,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "foam_pct": 88.9,
+          "ref_claude": 85,
+          "ref_pct": 90
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "foam_pct": 84.5,
+          "ref_claude": 65,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "foam_pct": 65.4,
+          "ref_claude": 50,
+          "ref_pct": 80
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "foam_pct": 50.2,
+          "ref_claude": 30,
+          "ref_pct": 35
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "foam_pct": 44.5,
+          "ref_claude": 40,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "foam_pct": 59.6,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "foam_pct": 67.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "foam_pct": 53.8,
+          "ref_claude": 45,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "foam_pct": 69.3,
+          "ref_claude": 75,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "foam_pct": 90.8,
+          "ref_claude": 97,
+          "ref_pct": 95
+        }
+      ],
+      "dev_video": [
+        {
+          "id": "gemini1_bot_nau",
+          "samples": 20,
+          "baseline_check_max_diff": 3.9,
+          "vs_baseline_max_increase": 3.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 2.005,
+          "vs_t054_optin_max_increase": 0.2,
+          "vs_t054_optin_min_change": -0.1,
+          "vs_t054_optin_mean_change": 0.015,
+          "clean_max_pct": 0.2
+        },
+        {
+          "id": "gemini2_be_suc_khi",
+          "samples": 20,
+          "baseline_check_max_diff": 2.9,
+          "vs_baseline_max_increase": 2.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 1.64,
+          "vs_t054_optin_max_increase": 0.1,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.005,
+          "clean_max_pct": 0.3
+        },
+        {
+          "id": "gemini3_tran_be",
+          "samples": 29,
+          "baseline_check_max_diff": 12.1,
+          "vs_baseline_max_increase": 2.0,
+          "vs_baseline_min_change": -0.5,
+          "vs_baseline_mean_change": 1.1517,
+          "vs_t054_optin_max_increase": 12.1,
+          "vs_t054_optin_min_change": -0.4,
+          "vs_t054_optin_mean_change": 0.4172,
+          "clean_max_pct": null
+        },
+        {
+          "id": "gemini4_vat_la",
+          "samples": 29,
+          "baseline_check_max_diff": 3.8,
+          "vs_baseline_max_increase": 3.8,
+          "vs_baseline_min_change": 2.5,
+          "vs_baseline_mean_change": 2.9207,
+          "vs_t054_optin_max_increase": 0.0,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.0,
+          "clean_max_pct": null
+        }
+      ],
+      "source_sha256": "082df87581bf4250a16586bc011f9b82875541a4f95e8a5762d1f4ec90eadbfe",
+      "measured_at_utc": "2026-12-02T08:43:38.361173+00:00"
+    },
+    {
+      "id": "C3",
+      "params": {
+        "AMBER_HUE_LO": 5,
+        "AMBER_HUE_HI": 30,
+        "AMBER_SAT_MIN": 70,
+        "AMBER_BRIGHT_SAT_MIN": 55,
+        "AMBER_HUE_TOL": 10,
+        "AMBER_SPONGE_ROUGH_MIN": 2.0,
+        "AMBER_BRIGHT_FRAC_MIN": 0.0,
+        "AMBER_MIN_AREA": 1,
+        "AMBER_SPONGE_MASK_MIN": null,
+        "global_close_on_recover": true
+      },
+      "synthetic": {
+        "yellow_shadow_all_pass": true,
+        "yellow_shadow_min_cov": 100.0,
+        "yellow_shadow_cases": 72,
+        "partial_textured_yellow": [
+          {
+            "sat": 80,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 110,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 130,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          }
+        ],
+        "partial_textured_yellow_all_pass": true,
+        "flat_brown_water_veins": [
+          {
+            "water_sat": 110,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 110,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          }
+        ],
+        "flat_brown_water_veins_all_pass": true,
+        "brown_water_cell": {
+          "coverage_with_cell": 93.802,
+          "uniform_coverage": 100.0,
+          "pass": true
+        }
+      },
+      "dev": {
+        "ref_claude": {
+          "mae": 8.964285714285715,
+          "bias": 6.0214285714285705
+        },
+        "ref_pct": {
+          "mae": 7.678571428571431,
+          "bias": -2.05
+        }
+      },
+      "rows": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "foam_pct": 76.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "foam_pct": 29.8,
+          "ref_claude": 15,
+          "ref_pct": 20
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "foam_pct": 41.0,
+          "ref_claude": 40,
+          "ref_pct": 55
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "foam_pct": 44.2,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "foam_pct": 88.9,
+          "ref_claude": 85,
+          "ref_pct": 90
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "foam_pct": 84.4,
+          "ref_claude": 65,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "foam_pct": 66.5,
+          "ref_claude": 50,
+          "ref_pct": 80
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "foam_pct": 50.2,
+          "ref_claude": 30,
+          "ref_pct": 35
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "foam_pct": 44.5,
+          "ref_claude": 40,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "foam_pct": 59.6,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "foam_pct": 67.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "foam_pct": 53.9,
+          "ref_claude": 45,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "foam_pct": 69.3,
+          "ref_claude": 75,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "foam_pct": 90.8,
+          "ref_claude": 97,
+          "ref_pct": 95
+        }
+      ],
+      "dev_video": [
+        {
+          "id": "gemini1_bot_nau",
+          "samples": 20,
+          "baseline_check_max_diff": 3.9,
+          "vs_baseline_max_increase": 3.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 2.005,
+          "vs_t054_optin_max_increase": 0.2,
+          "vs_t054_optin_min_change": -0.1,
+          "vs_t054_optin_mean_change": 0.015,
+          "clean_max_pct": 0.2
+        },
+        {
+          "id": "gemini2_be_suc_khi",
+          "samples": 20,
+          "baseline_check_max_diff": 2.9,
+          "vs_baseline_max_increase": 2.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 1.64,
+          "vs_t054_optin_max_increase": 0.1,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.005,
+          "clean_max_pct": 0.3
+        },
+        {
+          "id": "gemini3_tran_be",
+          "samples": 29,
+          "baseline_check_max_diff": 12.1,
+          "vs_baseline_max_increase": 2.0,
+          "vs_baseline_min_change": -0.5,
+          "vs_baseline_mean_change": 1.1517,
+          "vs_t054_optin_max_increase": 12.1,
+          "vs_t054_optin_min_change": -0.4,
+          "vs_t054_optin_mean_change": 0.4172,
+          "clean_max_pct": null
+        },
+        {
+          "id": "gemini4_vat_la",
+          "samples": 29,
+          "baseline_check_max_diff": 3.8,
+          "vs_baseline_max_increase": 9.0,
+          "vs_baseline_min_change": 2.5,
+          "vs_baseline_mean_change": 3.1138,
+          "vs_t054_optin_max_increase": 5.5,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.1931,
+          "clean_max_pct": null
+        }
+      ],
+      "source_sha256": "082df87581bf4250a16586bc011f9b82875541a4f95e8a5762d1f4ec90eadbfe",
+      "measured_at_utc": "2026-12-02T08:43:40.087706+00:00"
+    },
+    {
+      "id": "C4",
+      "params": {
+        "AMBER_HUE_LO": 5,
+        "AMBER_HUE_HI": 30,
+        "AMBER_SAT_MIN": 75,
+        "AMBER_BRIGHT_SAT_MIN": 60,
+        "AMBER_HUE_TOL": 8,
+        "AMBER_SPONGE_ROUGH_MIN": 2.2,
+        "AMBER_BRIGHT_FRAC_MIN": 0.4,
+        "AMBER_MIN_AREA": 4,
+        "AMBER_SPONGE_MASK_MIN": null,
+        "global_close_on_recover": false
+      },
+      "synthetic": {
+        "yellow_shadow_all_pass": true,
+        "yellow_shadow_min_cov": 100.0,
+        "yellow_shadow_cases": 72,
+        "partial_textured_yellow": [
+          {
+            "sat": 80,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 110,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 130,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          }
+        ],
+        "partial_textured_yellow_all_pass": true,
+        "flat_brown_water_veins": [
+          {
+            "water_sat": 110,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 110,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          }
+        ],
+        "flat_brown_water_veins_all_pass": true,
+        "brown_water_cell": {
+          "coverage_with_cell": 93.802,
+          "uniform_coverage": 100.0,
+          "pass": true
+        }
+      },
+      "dev": {
+        "ref_claude": {
+          "mae": 6.178571428571429,
+          "bias": 3.235714285714285
+        },
+        "ref_pct": {
+          "mae": 7.464285714285715,
+          "bias": -4.835714285714286
+        }
+      },
+      "rows": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "foam_pct": 70.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "foam_pct": 26.2,
+          "ref_claude": 15,
+          "ref_pct": 20
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "foam_pct": 41.0,
+          "ref_claude": 40,
+          "ref_pct": 55
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "foam_pct": 44.2,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "foam_pct": 88.9,
+          "ref_claude": 85,
+          "ref_pct": 90
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "foam_pct": 82.4,
+          "ref_claude": 65,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "foam_pct": 54.0,
+          "ref_claude": 50,
+          "ref_pct": 80
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "foam_pct": 39.8,
+          "ref_claude": 30,
+          "ref_pct": 35
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "foam_pct": 44.5,
+          "ref_claude": 40,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "foam_pct": 59.6,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "foam_pct": 67.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "foam_pct": 49.4,
+          "ref_claude": 45,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "foam_pct": 69.3,
+          "ref_claude": 75,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "foam_pct": 90.8,
+          "ref_claude": 97,
+          "ref_pct": 95
+        }
+      ],
+      "dev_video": [
+        {
+          "id": "gemini1_bot_nau",
+          "samples": 20,
+          "baseline_check_max_diff": 3.9,
+          "vs_baseline_max_increase": 3.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 2.005,
+          "vs_t054_optin_max_increase": 0.2,
+          "vs_t054_optin_min_change": -0.1,
+          "vs_t054_optin_mean_change": 0.015,
+          "clean_max_pct": 0.2
+        },
+        {
+          "id": "gemini2_be_suc_khi",
+          "samples": 20,
+          "baseline_check_max_diff": 2.9,
+          "vs_baseline_max_increase": 2.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 1.64,
+          "vs_t054_optin_max_increase": 0.1,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.005,
+          "clean_max_pct": 0.3
+        },
+        {
+          "id": "gemini3_tran_be",
+          "samples": 29,
+          "baseline_check_max_diff": 12.1,
+          "vs_baseline_max_increase": 2.0,
+          "vs_baseline_min_change": -0.5,
+          "vs_baseline_mean_change": 1.1517,
+          "vs_t054_optin_max_increase": 12.1,
+          "vs_t054_optin_min_change": -0.4,
+          "vs_t054_optin_mean_change": 0.4172,
+          "clean_max_pct": null
+        },
+        {
+          "id": "gemini4_vat_la",
+          "samples": 29,
+          "baseline_check_max_diff": 3.8,
+          "vs_baseline_max_increase": 3.8,
+          "vs_baseline_min_change": 2.5,
+          "vs_baseline_mean_change": 2.9207,
+          "vs_t054_optin_max_increase": 0.0,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.0,
+          "clean_max_pct": null
+        }
+      ],
+      "source_sha256": "d0b0d0a80e5931b0e1ddd7724abe576cd4c48dae0c42d3991d8cf1f82502b2ae",
+      "measured_at_utc": "2026-12-02T08:52:17.342979+00:00"
+    },
+    {
+      "id": "C5",
+      "params": {
+        "AMBER_HUE_LO": 5,
+        "AMBER_HUE_HI": 30,
+        "AMBER_SAT_MIN": 75,
+        "AMBER_BRIGHT_SAT_MIN": 60,
+        "AMBER_HUE_TOL": 8,
+        "AMBER_SPONGE_ROUGH_MIN": 2.2,
+        "AMBER_BRIGHT_FRAC_MIN": 0.4,
+        "AMBER_MIN_AREA": 4,
+        "AMBER_SPONGE_MASK_MIN": 0.35,
+        "global_close_on_recover": false
+      },
+      "synthetic": {
+        "yellow_shadow_all_pass": true,
+        "yellow_shadow_min_cov": 100.0,
+        "yellow_shadow_cases": 72,
+        "partial_textured_yellow": [
+          {
+            "sat": 80,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 110,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          },
+          {
+            "sat": 130,
+            "coverage": 75.0,
+            "water_fp": 0.0,
+            "pass": true
+          }
+        ],
+        "partial_textured_yellow_all_pass": true,
+        "flat_brown_water_veins": [
+          {
+            "water_sat": 110,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 110,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": false,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          },
+          {
+            "water_sat": 130,
+            "local_filters": true,
+            "tpr": 1.0,
+            "fpr": 0.0,
+            "pass": true
+          }
+        ],
+        "flat_brown_water_veins_all_pass": true,
+        "brown_water_cell": {
+          "coverage_with_cell": 93.802,
+          "uniform_coverage": 100.0,
+          "pass": true
+        }
+      },
+      "dev": {
+        "ref_claude": {
+          "mae": 6.178571428571429,
+          "bias": 3.235714285714285
+        },
+        "ref_pct": {
+          "mae": 7.464285714285715,
+          "bias": -4.835714285714286
+        }
+      },
+      "rows": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "foam_pct": 70.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "foam_pct": 26.2,
+          "ref_claude": 15,
+          "ref_pct": 20
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "foam_pct": 41.0,
+          "ref_claude": 40,
+          "ref_pct": 55
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "foam_pct": 44.2,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "foam_pct": 88.9,
+          "ref_claude": 85,
+          "ref_pct": 90
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "foam_pct": 82.4,
+          "ref_claude": 65,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "foam_pct": 54.0,
+          "ref_claude": 50,
+          "ref_pct": 80
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "foam_pct": 39.8,
+          "ref_claude": 30,
+          "ref_pct": 35
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "foam_pct": 44.5,
+          "ref_claude": 40,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "foam_pct": 59.6,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "foam_pct": 67.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "foam_pct": 49.4,
+          "ref_claude": 45,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "foam_pct": 69.3,
+          "ref_claude": 75,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "foam_pct": 90.8,
+          "ref_claude": 97,
+          "ref_pct": 95
+        }
+      ],
+      "dev_video": [
+        {
+          "id": "gemini1_bot_nau",
+          "samples": 20,
+          "baseline_check_max_diff": 3.9,
+          "vs_baseline_max_increase": 3.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 2.005,
+          "vs_t054_optin_max_increase": 0.2,
+          "vs_t054_optin_min_change": -0.1,
+          "vs_t054_optin_mean_change": 0.015,
+          "clean_max_pct": 0.2
+        },
+        {
+          "id": "gemini2_be_suc_khi",
+          "samples": 20,
+          "baseline_check_max_diff": 2.9,
+          "vs_baseline_max_increase": 2.9,
+          "vs_baseline_min_change": 0.0,
+          "vs_baseline_mean_change": 1.64,
+          "vs_t054_optin_max_increase": 0.1,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.005,
+          "clean_max_pct": 0.3
+        },
+        {
+          "id": "gemini3_tran_be",
+          "samples": 29,
+          "baseline_check_max_diff": 12.1,
+          "vs_baseline_max_increase": 2.0,
+          "vs_baseline_min_change": -0.5,
+          "vs_baseline_mean_change": 1.1517,
+          "vs_t054_optin_max_increase": 12.1,
+          "vs_t054_optin_min_change": -0.4,
+          "vs_t054_optin_mean_change": 0.4172,
+          "clean_max_pct": null
+        },
+        {
+          "id": "gemini4_vat_la",
+          "samples": 29,
+          "baseline_check_max_diff": 3.8,
+          "vs_baseline_max_increase": 3.8,
+          "vs_baseline_min_change": 2.5,
+          "vs_baseline_mean_change": 2.9207,
+          "vs_t054_optin_max_increase": 0.0,
+          "vs_t054_optin_min_change": 0.0,
+          "vs_t054_optin_mean_change": 0.0,
+          "clean_max_pct": null
+        }
+      ],
+      "source_sha256": "403c9b48c20119f6b1fc352fd4a8074a0a2ae7d692b1d5822733fb8a017c4580",
+      "measured_at_utc": "2026-12-02T08:55:00.787302+00:00"
+    }
+  ],
+  "selected": "C5",
+  "baseline_commit": "a979850ea8711f843ad93f44d8fba36d50c54e06",
+  "selection_target": "14 dev images + synthetic regression + dev clips 1-4; no holdout/test tuning",
+  "descriptions": {
+    "C1": "Mechanism A (dense_amber) + Mechanism B enclosed pocket (enclosure>=0.75) with global MORPH_CLOSE; AMBER_SPONGE_ROUGH_MIN=None. Rejected: global MORPH_CLOSE regressed dev ref_claude MAE to 8.829.",
+    "C2": "C1 + sponge-band branch (enclosure>=0.25, tb>=12, rough>=2.2, l_std>=5.0) with global MORPH_CLOSE. Rejected: dev ref_claude MAE 8.879.",
+    "C3": "Looser amber thresholds (AMBER_SAT_MIN=70, AMBER_BRIGHT_SAT_MIN=55, AMBER_HUE_TOL=10, AMBER_SPONGE_ROUGH_MIN=2.0) with global MORPH_CLOSE. Rejected: dev MAE 8.964 and +5.5 spike on gemini4_vat_la vs T054 opt-in.",
+    "C4": "C2 constants + amber_bright_frac>=0.40 gate, min component area>=4, and direct union without global MORPH_CLOSE. Dev ref_claude MAE 6.179, all synthetic & dev clips pass; tied with C5.",
+    "C5": "C4 + sponge-band boundary safety requiring pre-refinement mask overlap >=0.35 when 0.25<=enclosure<0.75. Selected on tie-break (dev ref_claude MAE 6.179, ref_pct MAE 7.464, all synthetic 100% pass, dev clips clean)."
+  },
+  "default_policy": "Freeze with surface_refine=True. On any final acceptance FAIL, switch only default False in a separate commit; no further tuning or holdout/test reruns.",
+  "selected_source_sha256": "403c9b48c20119f6b1fc352fd4a8074a0a2ae7d692b1d5822733fb8a017c4580",
+  "frozen_at_utc": "2026-12-02T08:55:00.787302+00:00",
+  "frozen_file_hashes": {
+    "aiot/analyzers/foam.py": "403c9b48c20119f6b1fc352fd4a8074a0a2ae7d692b1d5822733fb8a017c4580",
+    "tests/test_foam_surface.py": "108240ae27d98a8bc6911ef7f46e401af942994fd89b1edf1b242a3f665a7160",
+    "tests/test_analyzers.py": "da5827e7bd8211135e37ecd5bf2000bc0ce10175abe1319ea2c1e451e0c1c56a",
+    "tests/test_cross_gpt_r3_foam.py": "077fac7edf788f736980568232820d41135b6e6a957af9db3d7f554b221fb307"
+  },
+  "dev_video": "C5 vs a979850 (surface_refine=False) & T054 opt-in (10 warmup, 2 fps): gemini1 clean max 0.2%, max +3.9 vs base ([-0.1,+0.2] vs T054); gemini2 clean max 0.3%, max +2.9 vs base (+0.1 vs T054); gemini3 [-0.5,+2.0] mean +1.15 vs base (avoids T054 t=5.875 drop to 45.0%); gemini4 +3.8 vs base (0.0 diff vs T054). No false positives."
+}

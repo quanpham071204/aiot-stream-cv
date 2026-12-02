@@ -137,3 +137,48 @@ def test_new_veins_do_not_depend_on_pixels_outside_polygon():
     a.coverage(dark)
     b.coverage(bright_outside)
     np.testing.assert_array_equal(a.last_mask, b.last_mask)
+
+
+@pytest.mark.parametrize("filters", [{}, {"darker_than_local": 10, "brighter_than_local": 8}],
+                         ids=["no-local-filters", "both-local-filters"])
+@pytest.mark.parametrize("shadow_percent", [50, 70, 90])
+@pytest.mark.parametrize("saturation", [80, 110, 130])
+def test_refine_preserves_yellow_foam_in_shadow(saturation, shadow_percent, filters):
+    analyzer = FoamCoverage(warp_size=(100, 100), colors=("white", "brown", "grey", "shadow"),
+                            surface_refine=True, **filters)
+    for lit_sat in (saturation, 65):
+        one_sided = solid((22, lit_sat, 220), 100)
+        one_sided[:, :shadow_percent] = (22, saturation, 155)
+        assert analyzer.coverage(frame(one_sided)) >= 90
+
+        centered = solid((22, lit_sat, 220), 100)
+        x0 = (100 - shadow_percent) // 2
+        centered[:, x0:x0 + shadow_percent] = (22, saturation, 155)
+        assert analyzer.coverage(frame(centered)) >= 90
+
+
+@pytest.mark.parametrize("saturation", [80, 110, 130])
+def test_refine_preserves_shaded_spongy_yellow_foam_on_partial_layer(saturation):
+    hsv = solid((12, 90, 80), 128)
+    hsv[:, :96] = (22, saturation, 155)
+    hsv[:, :64] = (22, max(65, saturation - 20), 220)
+    rng = np.random.default_rng(42)
+    tex = rng.integers(-12, 13, (128, 96), dtype=np.int16)
+    hsv[:, :96, 2] = np.clip(hsv[:, :96, 2].astype(np.int16) + tex, 136, 250).astype(np.uint8)
+    analyzer = FoamCoverage(warp_size=(128, 128), colors=("white", "brown", "grey", "shadow"),
+                            darker_than_local=10, brighter_than_local=8, surface_refine=True)
+    assert analyzer.coverage(frame(hsv)) >= 70.0
+    assert (analyzer.last_mask[:, 96:] > 0).mean() <= 0.05
+
+
+@pytest.mark.parametrize("filters", [{}, {"darker_than_local": 10, "brighter_than_local": 8}],
+                         ids=["no-local-filters", "both-local-filters"])
+@pytest.mark.parametrize("water_sat", [110, 130])
+def test_refine_rejects_flat_brown_water_with_cream_veins_and_local_filters(water_sat, filters):
+    image = solid((18, water_sat, 155))
+    truth = veins(image, (18, 35, 220))
+    analyzer = FoamCoverage(warp_size=(128, 128), colors=("white", "brown", "grey", "shadow"),
+                            kernel_px=5, surface_refine=True, **filters)
+    mask = analyzer.mask(frame(image)) > 0
+    assert mask[truth].mean() >= 0.70
+    assert mask[~truth].mean() <= 0.10
