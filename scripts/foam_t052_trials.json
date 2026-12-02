@@ -1,0 +1,140 @@
+{
+  "baseline_head": "9e80d44",
+  "split": "fixed T052 lists; 14 dev / 15 holdout",
+  "baseline": {
+    "dev": {
+      "n": 14,
+      "ref_claude": {
+        "mae": 8.35,
+        "bias": 5.0928571428571425
+      },
+      "ref_pct": {
+        "mae": 5.835714285714285,
+        "bias": -2.9785714285714286
+      }
+    },
+    "holdout": {
+      "n": 15,
+      "ref_claude": {
+        "mae": 13.74,
+        "bias": -0.8333333333333338
+      },
+      "ref_pct": {
+        "mae": 11.113333333333333,
+        "bias": -1.966666666666667
+      }
+    }
+  },
+  "trials": [
+    {
+      "id": "C1",
+      "configuration": "raw V std9 >=3; no bright exemptions; skip local-add opening (rejected)",
+      "dev": {
+        "n": 14,
+        "ref_claude": {
+          "mae": 19.22142857142857,
+          "bias": 13.378571428571428
+        },
+        "ref_pct": {
+          "mae": 12.107142857142858,
+          "bias": 5.307142857142857
+        }
+      }
+    },
+    {
+      "id": "C2",
+      "configuration": "raw V std9 >=6; preserve V>=220; original local-add opening",
+      "dev": {
+        "n": 14,
+        "ref_claude": {
+          "mae": 8.892857142857142,
+          "bias": 3.007142857142857
+        },
+        "ref_pct": {
+          "mae": 6.992857142857143,
+          "bias": -5.064285714285714
+        }
+      }
+    },
+    {
+      "id": "C3",
+      "configuration": "high-pass (V-blur3) std9 >=3; preserve V>=220",
+      "dev": {
+        "n": 14,
+        "ref_claude": {
+          "mae": 9.942857142857143,
+          "bias": 1.7142857142857144
+        },
+        "ref_pct": {
+          "mae": 8.242857142857142,
+          "bias": -6.357142857142857
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "configuration": "high-pass std9 >=3; preserve V>=220 and white/shadow (selected)",
+      "dev": {
+        "n": 14,
+        "ref_claude": {
+          "mae": 8.064285714285715,
+          "bias": 4.621428571428572
+        },
+        "ref_pct": {
+          "mae": 6.192857142857143,
+          "bias": -3.4499999999999997
+        }
+      }
+    },
+    {
+      "id": "C5",
+      "configuration": "as C4, threshold 6",
+      "dev": {
+        "n": 14,
+        "ref_claude": {
+          "mae": 8.235714285714286,
+          "bias": 2.4928571428571424
+        },
+        "ref_pct": {
+          "mae": 8.264285714285714,
+          "bias": -5.578571428571428
+        }
+      }
+    },
+    {
+      "id": "C6",
+      "configuration": "as C4, threshold 10",
+      "dev": {
+        "n": 14,
+        "ref_claude": {
+          "mae": 11.735714285714286,
+          "bias": -1.8785714285714286
+        },
+        "ref_pct": {
+          "mae": 12.492857142857142,
+          "bias": -9.95
+        }
+      }
+    }
+  ],
+  "selected": "C4",
+  "default_texture_min_std": null,
+  "final_texture_min_std": 3,
+  "common": {
+    "colors": [
+      "white",
+      "brown",
+      "grey",
+      "shadow"
+    ],
+    "darker_than_local": 10,
+    "brighter_than_local": 8,
+    "warp_size": [
+      320,
+      240
+    ],
+    "kernel_px": 5
+  },
+  "quota_before": "unknown; usage tool unavailable",
+  "quota_after": "unknown; usage tool unavailable"
+}

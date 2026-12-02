@@ -18,6 +18,11 @@
    Optionally (``brighter_than_local``) a fairly colourless pixel that is brighter than
    its neighbourhood counts as foam even without a colour match: dull grey-brown foam
    veins on dark water (advisor photo SH-bot-den-xam-05, traced by hand).
+   ``texture_min_std`` (opt-in, V levels) rejects smooth colour matches using the
+   local 9x9 standard deviation of high-pass brightness (3x3 mean removed), so
+   a smooth lighting gradient is not texture. White and blue-white colour matches,
+   and bright cream foam (V >= 220), are preserved. It may miss smooth dull foam: leave it off
+   when colour alone is the desired measurement. It does not change reference mode.
 3. Morphological open/close removes speckle and fills foam patches.
 4. Coverage = foam pixels / ROI pixels, smoothed with an exponential moving average.
 
@@ -72,7 +77,7 @@ class FoamCoverage(Analyzer):
                  local_max_saturation: int = 80, method: str = "colour",
                  polygon: Optional[Sequence[Sequence[float]]] = None, exclude: Optional[Sequence] = None,
                  ref_brighter: float = 30.0, ref_saturated: float = 30.0, ref_saturated_brighter: float = 20.0,
-                 smooth_tau_s: Optional[float] = None):
+                 smooth_tau_s: Optional[float] = None, texture_min_std: Optional[float] = None):
         if method not in ("colour", "reference"):
             raise ValueError("foam_coverage.method must be 'colour' or 'reference'")
         self.method = method
@@ -119,6 +124,9 @@ class FoamCoverage(Analyzer):
         self.darker_than_local = darker_than_local
         self.brighter_than_local = brighter_than_local
         self.local_max_saturation = int(local_max_saturation)
+        if texture_min_std is not None and (not math.isfinite(texture_min_std) or not 0 < texture_min_std <= 255):
+            raise ValueError("foam_coverage.texture_min_std must be finite and in (0, 255] (or None to turn it off)")
+        self.texture_min_std = texture_min_std
         # odd box, ~1/4 of the surface width; at least 3 speckle kernels wide (or the open step erases what the
         # local filters keep) and no larger than the surface itself
         w = max(3, int(round(self.warp_size[0] * local_window_frac)), 3 * max(1, kernel_px))
@@ -249,7 +257,7 @@ class FoamCoverage(Analyzer):
             m = cv2.morphologyEx(m, cv2.MORPH_OPEN, self.kernel)
             m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, self.kernel)
         if self.darker_than_local is None and self.brighter_than_local is None:
-            return m
+            return self._texture_filter(m, hsv)
         v = hsv[:, :, 2].astype(np.float32)
         rel = v - cv2.blur(v, self.local_window)   # brightness relative to the neighbourhood
         above = None if self.water_v is None else v - self.water_v
@@ -273,7 +281,20 @@ class FoamCoverage(Analyzer):
             m |= add
         if self.kernel is not None:  # re-join foam split by small dark bubble gaps
             m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, self.kernel)
-        return m
+        return self._texture_filter(m, hsv)
+
+    def _texture_filter(self, mask: np.ndarray, hsv: np.ndarray) -> np.ndarray:
+        if self.texture_min_std is None:
+            return mask
+        value = hsv[:, :, 2].astype(np.float32)
+        detail = value - cv2.blur(value, (3, 3))
+        mean = cv2.blur(detail, (9, 9))
+        variance = np.maximum(cv2.blur(detail * detail, (9, 9)) - mean * mean, 0)
+        keep = (variance >= self.texture_min_std ** 2) | (value >= 220)
+        for name in ("white", "shadow"):
+            lo, hi = PRESETS[name]
+            keep |= cv2.inRange(hsv, np.array(lo, np.uint8), np.array(hi, np.uint8)) > 0
+        return mask & (keep.astype(np.uint8) * 255)
 
     def frame_mask(self, shape: tuple) -> Optional[np.ndarray]:
         """Last foam mask mapped back to frame pixels (boolean, ``shape[:2]``), or None before the first mask."""

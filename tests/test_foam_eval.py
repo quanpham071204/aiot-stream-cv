@@ -1,0 +1,112 @@
+import csv
+import json
+import sys
+from argparse import Namespace
+
+import numpy as np
+import pytest
+
+from scripts import eval_testset, foam_eval
+
+
+@pytest.mark.parametrize("listing,files", [
+    ("missing.jpg\n", ["other.jpg"]),
+    ("a.jpg\na.jpg\n", ["a.jpg"]),
+    ("a.jpg\n", ["one/a.jpg", "two/a.jpg"]),
+    ("\n", ["a.jpg"]),
+    ("sub/a.jpg\n", ["sub/a.jpg"]),
+])
+def test_only_rejects_invalid_selection_before_reading(tmp_path, monkeypatch, listing, files):
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    only = tmp_path / "only.txt"
+    only.write_text(listing, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["foam_eval", str(tmp_path), "--only", str(only)])
+    monkeypatch.setattr(foam_eval.np, "fromfile", lambda *a, **kw: pytest.fail("image read before validation"))
+    with pytest.raises(SystemExit):
+        foam_eval.main()
+
+
+@pytest.mark.parametrize("texture", [None, 3.5])
+def test_summary_only_filters_and_writes_both_errors(tmp_path, monkeypatch, capsys, texture):
+    (tmp_path / "a.jpg").touch()
+    (tmp_path / "b.jpg").touch()
+    only = tmp_path / "only.txt"
+    only.write_text("a.jpg\n", encoding="utf-8")
+    rois = tmp_path / "rois.json"
+    rois.write_text(json.dumps({"a.jpg": {"ref_pct": 10, "ref_claude": 25}}), encoding="utf-8")
+    out = tmp_path / "sheet.jpg"
+    args = ["foam_eval", str(tmp_path), "--only", str(only), "--summary-only", "--rois", str(rois), "--out", str(out)]
+    if texture is not None:
+        args += ["--texture-min-std", str(texture)]
+    monkeypatch.setattr(sys, "argv", args)
+    reads = []
+    monkeypatch.setattr(foam_eval.np, "fromfile", lambda path, *a: reads.append(path) or np.array([1], dtype=np.uint8))
+    monkeypatch.setattr(foam_eval.cv2, "imdecode", lambda *a: np.zeros((2, 2, 3), dtype=np.uint8))
+
+    class FakeCoverage:
+        def __init__(self, **kwargs):
+            assert kwargs.get("texture_min_std") == texture
+            assert ("texture_min_std" in kwargs) == (texture is not None)
+
+        def coverage(self, img):
+            return 20.0
+
+        def surface(self, img):
+            pytest.fail("summary mode should not create a montage")
+
+    monkeypatch.setattr(foam_eval, "FoamCoverage", FakeCoverage)
+    foam_eval.main()
+    assert reads == [str(tmp_path / "a.jpg")]
+    assert not out.exists()
+    with out.with_suffix(".csv").open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 1
+    assert rows[0]["image"] == "a.jpg"
+    assert rows[0]["error"] == "10.0"
+    assert rows[0]["error_claude"] == "-5.0"
+    output = capsys.readouterr().out
+    assert "ref_pct: MAE 10.0  bias +10.0" in output
+    assert "ref_claude: MAE 5.0  bias -5.0" in output
+    assert "a.jpg" not in output
+
+
+@pytest.mark.parametrize("texture", [None, 4.0])
+def test_testset_override_reaches_pipeline_without_mutating_clip(tmp_path, monkeypatch, texture):
+    clip = {"id": "fake", "uri": "unused", "analyzers": {"foam_coverage": {"smooth_tau_s": 9}}}
+    args = Namespace(smooth_tau=2.0, model=None, analyze_fps=None, detect_fps=None, warmup=0)
+    if texture is not None:
+        args.texture_min_std = texture
+    captured = []
+    monkeypatch.setattr(eval_testset, "build_analyzers", lambda cfg: captured.append(cfg) or [])
+    monkeypatch.setattr(eval_testset, "build_stabilizer", lambda cfg: None)
+    monkeypatch.setattr(eval_testset, "EventStore", lambda path: None)
+
+    class FakePipeline:
+        def __init__(self, source, tracker, rules, store, analyzers, **kwargs):
+            self.analyzers = analyzers
+            self.frames_processed = self.frames_analysed = 0
+            self._analyzer_ms = {}
+
+        def run_until_end(self):
+            pass
+
+    monkeypatch.setattr(eval_testset, "EvalPipeline", FakePipeline)
+    eval_testset.evaluate(clip, args, tmp_path)
+    assert captured[0]["foam_coverage"]["smooth_tau_s"] == 2.0
+    assert captured[0]["foam_coverage"].get("texture_min_std") == texture
+    assert ("texture_min_std" in captured[0]["foam_coverage"]) == (texture is not None)
+    assert clip["analyzers"]["foam_coverage"] == {"smooth_tau_s": 9}
+
+
+def test_testset_summary_records_texture_override(tmp_path, monkeypatch):
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text("frozen: test\ntest: []\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["eval_testset", "--manifest", str(manifest), "--out", str(tmp_path),
+                                      "--texture-min-std", "4"])
+    eval_testset.main()
+    summary = json.loads((tmp_path / "ket_qua.json").read_text(encoding="utf-8"))
+    assert summary["texture_min_std"] == 4.0
+    assert "texture_min_std: 4.0" in (tmp_path / "ket_qua.md").read_text(encoding="utf-8")
