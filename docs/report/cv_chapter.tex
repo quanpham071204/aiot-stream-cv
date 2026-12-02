@@ -1,6 +1,6 @@
 % =====================================================================================================
 % Chapter: data streaming and computer vision block (aiot-stream-cv)
-% Individual part: Pham Anh Quan (2353011). Repository: quanpham071204/aiot-stream-cv, branch quan/analyzers.
+% Part by Pham Anh Quan (2353011), for the advisor Mr. Nguyen Tuan Khoi. Repository: quanpham071204/aiot-stream-cv, branch quan/analyzers.
 % Needs: graphicx, booktabs, amsmath, tikz (arrows.meta, positioning), hyperref, float, caption, subcaption.
 % Figures in docs/report/figures/ (\graphicspath set in cv_preview.tex). Bibliography: cv_refs.bib.
 % Every number below comes from a script in the repository; the script is named next to each table.
@@ -8,8 +8,7 @@
 \chapter{Data Streaming and Computer Vision Subsystem}
 \label{ch:cv}
 
-\noindent\textit{Individual contribution of Pham Anh Quan. Code: repository \texttt{aiot-stream-cv},
-branch \texttt{quan/analyzers}.}
+\noindent\textit{Pham Anh Quan. Code: repository \texttt{aiot-stream-cv}, branch \texttt{quan/analyzers}.}
 
 \section{Scope and requirements}
 \label{sec:cv-scope}
@@ -124,6 +123,27 @@ grey, shadow foam), or if it is at least 40 grey levels brighter than the water 
 start-up. Two local filters compare each pixel with its neighbourhood: water darker than its
 surroundings is dropped, and dull foam veins brighter than their surroundings are added.
 
+\paragraph{Surface refinement.} Colour alone confuses foam with turbid water of the same hue (brown
+foam on brown water, grey foam on grey water) and misses thin veins on dark water. Since 2/12/2026 the
+colour method refines its mask in four steps (\texttt{surface\_refine}, on by default):
+\begin{enumerate}
+  \item \textbf{Bright and dark modes.} The CIELAB lightness $L^*$ inside the polygon is split in two by
+        Otsu's threshold~\cite{otsu}. When the two modes are clearly apart (centres at least 50 levels
+        apart and separability $\eta = w(1-w)\,\Delta^2/\sigma^2 \ge 0.6$), colour candidates in the
+        dark mode are dropped: turbid water is darker than the foam floating on it.
+  \item \textbf{Thin veins.} A white top-hat (the image minus its morphological opening) at three
+        sizes (7, 15 and 31\,px) finds narrow structures brighter than their surroundings. A pixel is
+        added as foam when the response is at least $\max(24, 0.08\,L^*)$ and its saturation is low
+        ($S \le 80$).
+  \item \textbf{Glints.} Tiny (at most 20\,px), colourless, almost white spots ($S\le 20$, $V\ge 248$)
+        are sun glints and are not added.
+  \item \textbf{Dense foam guard.} Step~1 must not cut holes in a closed foam layer whose shaded part
+        falls in the dark mode. When colour candidates cover at least 85\,\% of the surface, the dark
+        mode is kept. For yellow foam ($5 \le H \le 30$ in OpenCV hue) a shaded region is also kept when
+        it has the hue of the bright foam around it (within 8), is enclosed by it, and has the rough,
+        spongy texture of foam; flat brown water fails the texture test and is still dropped.
+\end{enumerate}
+
 \paragraph{Reference method.} If the tank is free of foam at start-up (or a photo of the clean tank is
 available), each pixel is compared with itself on the clean tank instead of with fixed colours. The
 reference is the per-pixel maximum of brightness $V$ and saturation $S$ over the first $N=10$ frames:
@@ -233,8 +253,9 @@ the detector misses objects at 2\,fps.
 from written prompts, each prompt aimed at one case: foam spreading from a clean tank, sun glare, grey
 foam, thick yellow foam, aeration, a panning camera, overcast light, a tank without foam, an overflow,
 and objects poured from a pipe. Some clips do not match their prompt exactly (for example foam is
-present from the first frame); the evaluation uses what the clip shows. Earlier, the foam analyzer was
-also checked on 29 photos of real tanks sent by the advisor.
+present from the first frame); the evaluation uses what the clip shows. The foam analyzer is also
+checked on 29 photos of real tanks sent by the advisor (white, brown-yellow and dark-grey foam), each
+with a hand-drawn tank polygon (\texttt{scripts/foam\_rois.json}).
 
 \paragraph{Split.} The split is by clip (Table~\ref{tab:cv-split}). Clips 1--4 were used to choose
 thresholds and form the development (dev) set. Clips 5--12 were never used to choose a threshold and
@@ -244,6 +265,10 @@ a test result; new videos (for example real tank footage) are added as new entri
 used to train models, \texttt{scripts/split\_by\_source.py} splits by source (Roboflow export copies,
 frames of one video and augmented copies stay together), keeps augmented images out of test and
 validation, and refuses to write a split in which one source appears on both sides.
+
+The 29 photos are split in two by a hash of the file name: 14 development photos
+(\texttt{scripts/foam\_t052\_dev.txt}) on which the surface refinement was tuned, and 15 held-out photos
+(\texttt{scripts/foam\_t052\_holdout.txt}) measured only after each candidate version had been committed.
 
 \begin{table}[H]
 \centering
@@ -267,8 +292,9 @@ test & 10 & aeration rings, camera pans and zooms by 291\,px \\
 ``grey'' are accepted. To check the visual labels, the author painted the foam by hand on one frame
 (6.5\,s) of each test clip that contains foam (7 frames, \texttt{testset/labels/<clip>/6.5.png}); a
 painted or labelme mask replaces the visual label at its time in the evaluation script.
-Table~\ref{tab:cv-handmask} compares them. On the 29 real photos, two independent visual estimates
-differed by 6.9 points on average, which gives the scale of the label noise.
+Table~\ref{tab:cv-handmask} compares them. The 29 photos have visual labels made by the same
+painting rules (\texttt{ref\_claude} in \texttt{foam\_rois.json}); two independent visual estimates of
+the same photos differed by 6.9 points on average, which gives the scale of the label noise.
 
 \paragraph{Metrics.} Foam: mean absolute error (MAE) of the coverage in percentage points, scored with
 the value the dashboard shows at the label time (the last analysed frame at or before it). Overflow and
@@ -284,63 +310,74 @@ CIELAB) when the light changes. \texttt{scripts/eval\_testset.py} and
 
 \begin{table}[H]
 \centering
-\caption{Foam coverage on the test set, every frame analysed (\texttt{scripts/eval\_testset.py},
-30/11/2026). MAE and largest error in percentage points against the visual labels.}
+\caption{Foam coverage on the test set, every frame analysed, without and with surface refinement
+(\texttt{scripts/eval\_testset.py -{}-warmup 10}, with \texttt{-{}-no-surface-refine} for ``before'',
+2/12/2026). MAE and largest error in percentage points against the labels (visual estimates, and the
+hand mask at 6.5\,s).}
 \label{tab:cv-foam}
-\begin{tabular}{llrrp{5cm}}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrp{3.8cm}}
 \toprule
-Clip & Method & MAE & Max & Note \\
+ & & \multicolumn{2}{c}{Before} & \multicolumn{2}{c}{Refined} & \\
+Clip & Method & MAE & Max & MAE & Max & Note \\
 \midrule
-5 foam spreads (white) & reference & 2.6 & 5.7 & \\
-6 sun glare & reference & 5.6 & 13.5 & false foam when the sun comes out \\
-7 grey foam & colour & 12.7 & 21.2 & water between foam veins counted \\
-8 thick yellow foam & colour & 2.8 & 6.9 & \\
-9 cream foam (aeration) & reference & 7.9 & 15.5 & cream foam on brown water missed \\
-10 camera pans & colour & 8.6 & 11.1 & \\
-11 overcast & colour & 1.6 & 1.9 & right total, wrong parts (see text) \\
-12 no foam & reference & 0.1 & 0.2 & \\
+5 foam spreads (white) & reference & 2.8 & 5.7 & 1.1 & 2.2 & \\
+6 sun glare & reference & 5.6 & 13.5 & 6.3 & 15.5 & false foam when the sun comes out \\
+7 grey foam & colour & 12.1 & 21.2 & 16.9 & 24.7 & reports more than the visual labels \\
+8 thick yellow foam & colour & 4.2 & 10.1 & 5.0 & 10.1 & \\
+9 cream foam (aeration) & reference & 8.4 & 16.6 & 4.3 & 9.6 & cream veins now found \\
+10 camera pans & colour & 6.3 & 19.1 & 5.8 & 8.3 & \\
+11 overcast & colour & 1.5 & 2.9 & 5.1 & 5.9 & sky reflection counted (see text) \\
+12 no foam & reference & 0.1 & 0.2 & 0.5 & 0.7 & \\
 \midrule
-Mean & & \textbf{5.2} & & \\
+Mean & & \textbf{5.1} & & 5.6 & & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The numbers above are from the 30/11 run against the visual labels. With the hand masks replacing the
-visual label at 6.5\,s, the mean MAE is 5.1 (run of 2/12/2026). When painting, the author also
-redrew the tank edge on clips 8--11, where the first polygons left out part of the water surface (most
-on clip 10); the manifest now uses the corrected polygons. The visual labels at the other times were
-made with the old polygons and were not redone.
+When painting the hand masks, the author also redrew the tank edge on clips 8--11, where the first
+polygons left out part of the water surface (most on clip 10); the manifest uses the corrected polygons.
+The visual labels at the other times were made with the old polygons and were not redone.
 
 \begin{table}[H]
 \centering
-\caption{Hand-painted foam masks at 6.5\,s against the visual label and the system (every frame
-analysed, \texttt{scripts/eval\_testset.py}, 2/12/2026). Coverage in \% of the tank surface; IoU of
+\caption{Hand-painted foam masks at 6.5\,s against the visual label and the system, without and with
+surface refinement (same runs as Table~\ref{tab:cv-foam}). Coverage in \% of the tank surface; IoU of
 the system foam mask with the hand mask inside the tank polygon.}
 \label{tab:cv-handmask}
-\begin{tabular}{lrrrr}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
 \toprule
-Clip & Hand mask & Visual label & System & IoU \\
+ & & & \multicolumn{2}{c}{Before} & \multicolumn{2}{c}{Refined} \\
+Clip & Hand mask & Visual label & System & IoU & System & IoU \\
 \midrule
-5 foam spreads & 25.3 & 24 & 20.9 & 0.68 \\
-6 sun glare & 1.3 & 1 & 7.5 & 0.02 \\
-7 grey foam & 39.2 & 26 & 34.1 & 0.39 \\
-8 thick yellow foam & 74.9 & 65 & 64.8 & 0.85 \\
-9 cream foam & 36.9 & 35 & 20.3 & 0.44 \\
-10 camera pans & 50.0 & 42 & 45.6 & 0.59 \\
-11 overcast & 24.4 & 20 & 21.5 & 0.30 \\
+5 foam spreads & 25.3 & 24 & 20.9 & 0.68 & 23.2 & 0.75 \\
+6 sun glare & 1.3 & 1 & 7.5 & 0.02 & 8.8 & 0.04 \\
+7 grey foam & 39.2 & 26 & 34.1 & 0.39 & 41.8 & 0.51 \\
+8 thick yellow foam & 74.9 & 65 & 64.8 & 0.85 & 64.8 & 0.85 \\
+9 cream foam & 36.9 & 35 & 20.3 & 0.44 & 28.7 & 0.60 \\
+10 camera pans & 50.0 & 42 & 45.6 & 0.59 & 47.6 & 0.67 \\
+11 overcast & 24.4 & 20 & 21.5 & 0.30 & 26.5 & 0.35 \\
 \midrule
-Mean absolute difference to hand mask & & 5.6 & 7.1 & 0.47 \\
+Mean abs.\ difference / mean IoU & & 5.6 & 7.1 & 0.47 & \textbf{5.0} & \textbf{0.54} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The visual labels are below the hand masks on all 7 frames (by 0.3--13.2 points), so the errors in
-Table~\ref{tab:cv-foam} are of the right size but the visual labels lean low. The IoU shows where the
-total hides mistakes: on clip 11 the system total is within 3 points but only 30\,\% of the foam area
-overlaps, and on clip 6 the 7.5\,\% it reports is almost entirely sun glare (IoU 0.02). Clip 12 has no
-foam and was not painted. Figure~\ref{fig:cv-handmask} shows each frame: on clip 11 the system takes a
-bright sky reflection (top right) for foam and misses the foam on the left half; on clip 9 it finds the
-foam veins but not the thinner cream foam between them.
+The two tables disagree, and the reason is the labels. The visual labels are below the hand masks on
+all 7 painted frames (by 0.3--13.2 points). Against the hand masks the refinement is better on every
+measure: the coverage error falls from 7.1 to 5.0 points, the mean IoU rises from 0.47 to 0.54, and IoU
+improves on 6 of the 7 clips and is unchanged on clip 8. Against the visual labels over the whole clip
+the mean error rises from 5.1 to 5.6, almost entirely on clips 7 and 11, where the refined system
+reports more foam than the (low) visual labels. Because the hand masks are the more careful labels, and
+because the refinement also helps on the real photos (Section~\ref{sec:cv-res-photos}), it is switched on
+by default.
+
+The IoU also shows where a total hides mistakes: on clip 11 the total is within 2 points of the hand
+mask but only 35\,\% of the foam area overlaps, and on clip 6 the 8.8\,\% reported is almost entirely sun
+glare (IoU 0.04). Clip 12 has no foam and was not painted. Figure~\ref{fig:cv-handmask} shows each frame:
+on clip 11 the system takes a bright sky reflection (top right) for foam and misses foam on the left
+half; on clip 9 the vein step now finds most of the cream foam net.
 
 These seven masks are the labelling standard for the project: later masks (more frames, or real plant
 video) are painted the same way, and are reviewed against these examples. The rules are written in
@@ -352,8 +389,8 @@ water surface. They are test frames, so they are used only to measure, never to 
 \begin{figure}[p]
 \centering
 \includegraphics[width=\linewidth]{handmask_compare.jpg}
-\caption{Hand-painted foam (left, red) against the system (middle, blue) at 6.5\,s on the seven test
-clips with foam. Right: green where both agree, red where the system misses foam, blue where it reports
+\caption{Hand-painted foam (left, red) against the system with surface refinement (middle, blue) at
+6.5\,s on the seven test clips with foam. Right: green where both agree, red where the system misses foam, blue where it reports
 foam that is not there. Yellow: tank polygon. (\texttt{docs/report/make\_handmask\_figure.py})}
 \label{fig:cv-handmask}
 \end{figure}
@@ -366,9 +403,54 @@ Conversely, the reference method takes foam that is already present at start-up 
 start-up; the robust deployment is a photo of the clean tank taken once from the fixed camera
 (\texttt{calibrate: <photo>}) and the reference method everywhere.
 
-Clip 11 shows that a small error can hide two errors that cancel: of the 21\,\% reported, about 9 points
-are a bright sky reflection and only 12 points are foam, while about 8 points of thin grey-blue foam are
-missed (\texttt{docs/demo/11-12\_vung/tach\_phan\_chieu.py}).
+Clip 11 shows that a small error can hide two errors that cancel. Before refinement, of the 21\,\%
+reported, about 9 points are a bright sky reflection and only 12 points are foam, while about 8 points
+of thin grey-blue foam are missed (script \texttt{tach\_phan\_chieu.py} in
+\texttt{docs/demo/11-12\_vung/}).
+
+\subsection{Foam coverage on real tank photos}
+\label{sec:cv-res-photos}
+
+\begin{table}[H]
+\centering
+\caption{Foam coverage on the advisor's 29 photos without and with surface refinement
+(\texttt{scripts/foam\_eval.py}, colours white, brown, grey and shadow, \texttt{darker\_than\_local}~10,
+\texttt{brighter\_than\_local}~8). MAE and mean signed error (bias) in percentage points against the
+visual labels.}
+\label{tab:cv-photos}
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Before} & \multicolumn{2}{c}{Refined} \\
+Photos & MAE & Bias & MAE & Bias \\
+\midrule
+Development (14) & 8.4 & $+5.1$ & 6.2 & $+3.2$ \\
+Held out (15) & 13.7 & $-0.8$ & \textbf{8.3} & $-1.4$ \\
+All (29) & 11.1 & $+2.0$ & \textbf{7.3} & $+0.8$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the held-out photos the error fell from 13.7 to 8.3 points. The largest gains are where the old
+method counted turbid water as foam (Figure~\ref{fig:cv-photos}): brown water between brown foam
+(81.8\,\% reported for a 40\,\% label, now 45.0\,\%) and grey water between white foam (70.4 to
+52.5\,\% for 50\,\%). On dark water the vein step finds more of the thin grey foam net (17.9 to 31.8\,\%
+for 35\,\%). The refinement also has a cost: the error grew on 13 of the 29 photos, on 4 of them by more than 5
+points (at most 8.9), mostly where dense foam with water holes is now filled in too generously
+(\texttt{SH-bot-den-xam}, 77.1 to 86.0\,\% for 65\,\%). The worst remaining photo is a layer of large
+yellow bubbles (37.8\,\% for 60\,\%), whose dark bubble walls look like water.
+
+The held-out photos were measured once for each of four candidate versions during development, so they
+are no longer fully blind; the 8.3 is therefore slightly optimistic, and real plant footage is needed for
+an unbiased figure.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{photo_refine.jpg}
+\caption{Foam mask (magenta) on six of the 29 photos, without (middle) and with (right) surface
+refinement; the label is the visual estimate. Rows 1--4 improve; rows 5--6 are two of the photos that
+got worse (water holes inside dense foam partly filled in). (\texttt{docs/report/make\_photo\_figure.py})}
+\label{fig:cv-photos}
+\end{figure}
 
 \begin{figure}[H]
 \centering
@@ -459,6 +541,7 @@ spill (\texttt{docs/report/measure\_dev.py}).}
 \label{fig:cv-rate}
 \end{figure}
 
+These rate measurements were made on 30/11, before the surface refinement and the hand masks.
 With the per-frame smoothing weight the foam MAE grew from 5.2 (every frame) to 6.1 (2\,fps) and 7.0
 (1\,fps); with the time-based weight it stayed at 5.2 at all three rates (Figure~\ref{fig:cv-rate}). The
 overflow alarm comes 0.9--1.2\,s later at 2\,fps and 2.4--2.7\,s later at 1\,fps, because the 3
@@ -494,8 +577,9 @@ test clips with the object model took about 490\,s with every frame analysed and
 
 \section{Software quality}
 
-The subsystem has 210 automated tests (\texttt{pytest}), including end-to-end tests of the pipeline with
-synthetic video, tests of the test-set tools and of the evaluation script on a generated clip; the 3 tests
+The subsystem has 273 automated tests (\texttt{pytest}; 270 run by default), including end-to-end tests
+of the pipeline with synthetic video, synthetic foam surfaces for the refinement (yellow foam with 50--90\,\%
+shadow must stay above 90\,\% coverage; flat brown water with cream veins must be rejected), tests of the test-set tools and of the evaluation script on a generated clip; the 3 tests
 on the real clips are opt-in because they take about a minute. Earlier, three rounds of cross-tests were
 written by other AI assistants against the documented behaviour. The code passes the \texttt{ruff} linter.
 Configuration errors (unknown analyzer, region with too few points, invalid rate) stop the service at
@@ -509,6 +593,11 @@ start-up with a clear message.
         visual estimates (hand masks exist for 7 of the 48 frames). The next step is real tank video from the
         partner plant, with a photo of the clean tank and a grey card in view, and hand masks for all frozen
         test frames.
+  \item \textbf{Foam rules.} The surface refinement is a set of hand-set thresholds (mode gap,
+        top-hat sizes, hue and texture limits for yellow foam). They were tuned on 14 photos and 4 clips
+        and may not hold for another camera or plant. Sun glare (clip 6), sky reflections (clip 11), large
+        yellow bubbles and water holes inside dense foam are still wrong. With more hand-painted frames,
+        a small segmentation network trained on them would replace these rules.
   \item \textbf{Foam method choice.} The reference method needs a clean tank at start-up and steady
         light; a sudden change of light (clip 6) reads as foam until the reference is renewed.
   \item \textbf{Foreign objects.} The river model finds about a third of the objects in the dev clip;
