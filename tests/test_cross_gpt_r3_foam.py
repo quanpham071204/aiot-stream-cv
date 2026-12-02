@@ -123,7 +123,8 @@ def test_bright_water_without_a_reference_has_a_known_false_positive_limit(value
 def test_uncalibrated_bright_foam_threshold_is_inclusive(band_v, expected_pct):
     full = frame(255)
     full[:, 49:51] = band_v  # Narrow shaded band is darker than its neighbours.
-    analyzer = foam(darker_than_local=5, brighter_than_local=8)
+    # Isolate the local filter; refinement can restore a shaded foam band.
+    analyzer = foam(darker_than_local=5, brighter_than_local=8, surface_refine=False)
     assert analyzer.coverage(full) == pytest.approx(expected_pct)
     assert np.all(analyzer.last_mask[:, 49:51] == (255 if band_v >= 200 else 0))
 

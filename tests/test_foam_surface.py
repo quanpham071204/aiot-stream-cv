@@ -39,6 +39,36 @@ def test_refine_preserves_full_foam(colour):
     assert analyzer.coverage(frame(solid(colour))) >= 95
 
 
+@pytest.mark.parametrize("filters", [{}, {"darker_than_local": 10, "brighter_than_local": 8}],
+                         ids=["no-local-filters", "both-local-filters"])
+@pytest.mark.parametrize("shadow_percent", [50, 60, 70, 80])
+def test_refine_preserves_full_foam_with_large_shadow(shadow_percent, filters):
+    image = solid((230, 230, 230), 100)
+    image[:, :shadow_percent] = 150
+    analyzer = FoamCoverage(warp_size=(100, 100), colors=("white", "brown", "grey", "shadow"),
+                            surface_refine=True, **filters)
+    assert analyzer.coverage(image) >= 90
+
+
+@pytest.mark.parametrize("filters", [{}, {"darker_than_local": 10, "brighter_than_local": 8}],
+                         ids=["no-local-filters", "both-local-filters"])
+def test_refine_preserves_full_foam_with_dark_band(filters):
+    image = solid((230, 230, 230))
+    image[:, 54:74] = 150
+    analyzer = FoamCoverage(warp_size=(128, 128), colors=("white", "brown", "grey", "shadow"),
+                            surface_refine=True, **filters)
+    assert analyzer.coverage(image) >= 90
+
+
+def test_refine_separates_black_water_and_white_veins():
+    image = solid((0, 0, 35))
+    truth = veins(image, (0, 0, 230))
+    analyzer = FoamCoverage(warp_size=(128, 128), kernel_px=5, surface_refine=True)
+    mask = analyzer.mask(frame(image)) > 0
+    assert mask[truth].mean() >= 0.70
+    assert mask[~truth].mean() <= 0.10
+
+
 def test_refine_recovers_thin_dark_scene_veins():
     image = solid((0, 0, 35))
     truth = veins(image, (0, 0, 110))
@@ -85,6 +115,15 @@ def test_reference_calibration_still_rejects_clean_surface():
     analyzer.calibrate(clean)
     assert analyzer.coverage(clean) == 0
     assert analyzer.coverage(frame(solid((0, 0, 240)))) >= 95
+
+
+def test_colour_calibration_rejects_matching_clean_water_with_local_filters():
+    clean = solid((150, 150, 150))
+    analyzer = FoamCoverage(warp_size=(128, 128), colors=("white", "brown", "grey", "shadow"),
+                            darker_than_local=10, brighter_than_local=8, surface_refine=True)
+    analyzer.calibrate(clean)
+    assert analyzer.coverage(clean) == 0
+    assert analyzer.coverage(solid((230, 230, 230))) >= 95
 
 
 def test_new_veins_do_not_depend_on_pixels_outside_polygon():

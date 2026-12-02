@@ -313,10 +313,13 @@ def test_t055_4_darker_than_local_keeps_shaded_band_of_white_foam():
     fc = FoamCoverage(colors=("white",), darker_than_local=10.0)
     fc.calibrate(np.full((240, 320, 3), 60, np.uint8))
     assert fc.coverage(full) == pytest.approx(100.0, abs=1.0)      # was 90.6 %: 130 levels above water = foam
-    # uncalibrated, only V >= BRIGHT_FOAM_V (200) is safe from the filter: lower would bring back grey water
-    # between foam (sh-bot-trang-07). Known limit: a V=190 band is still cut without calibration.
-    uncal = FoamCoverage(colors=("white",), darker_than_local=10.0)
+    # With refinement disabled and no calibration, the local filter protects only V >= 200;
+    # a V=190 band is still cut, avoiding restoration of some grey water between foam.
+    # Isolate the local filter; surface refinement may restore a shaded foam band.
+    uncal = FoamCoverage(colors=("white",), darker_than_local=10.0, surface_refine=False)
     assert uncal.coverage(full) == pytest.approx(90.6, abs=1.0)
+    refined = FoamCoverage(colors=("white",), darker_than_local=10.0, surface_refine=True)
+    assert refined.coverage(full) >= 95
     full[:, 145:175] = 205
     assert uncal.coverage(full) == pytest.approx(100.0, abs=1.0)
 

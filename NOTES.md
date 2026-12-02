@@ -56,3 +56,14 @@
 - Đã tạo output/t053/truoc_sau.jpg sau phép đo cuối: 15 holdout +14 dev, mỗi hàng mặt bể/trước/sau.
 - Báo cáo <=60 dòng: AI/_nhom/cho-claude/T053-A-ketqua.md; chờ Codex B/Claude duyệt.
 - Quota sau không xác định; không push. Không đo lại holdout/video test để chỉnh.
+
+## T054-A — chốt ứng viên trước phép đo cuối (2026-12-02)
+- Baseline 03fe36c: dev MAE Claude/ref_pct 5.464/7.793; synthetic 70% bóng chỉ còn30%.
+- C1 dùng mật độ ứng viên màu trước local filter, bỏ ràng buộc mode sáng>=50%; loại vì khôi phục ô nước nâu trong unit test.
+- Chọn C2: guard dense>=.85 trên cả hai mode/chroma gap<5; chỉ khôi phục ứng viên S<=80, giữ hiệu chuẩn nước.
+- Dev14 MAE Claude/ref_pct5.257/7.329; synthetic bóng50–80% đều100%, có/không local filters; bộ test mới có dải tối và hiệu chuẩn.
+- Hai test ngưỡng local cũ dùng surface_refine=False để kiểm riêng local filter; giữ kiểm tra ô nước nâu và thêm assertion refinement giữ bóng.
+- Chỉ thử2/6 cấu hình, ghi scripts/foam_t054_trials.json; source từng trial và masks dưới output/t054.
+- Chốt trước khi đo holdout/video test đúng một lần. Nếu bất kỳ tiêu chí FAIL, chỉ tắt mặc định surface_refine trong commit riêng.
+- Codex A sửa analyzer/đo/đối chiếu; gpt-6.1-terra tests/review, gpt-6.1-sol chuẩn bị render artifact. Quota trước/sau không xác định (không có usage).
+- Không sửa ROI/nhãn/manifest/splits; không push. Chưa kiểm camera thật/luồng dài/hiệu năng chuẩn hóa; shadow guard vẫn là heuristic.

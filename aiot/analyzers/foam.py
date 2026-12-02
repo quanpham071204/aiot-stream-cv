@@ -330,9 +330,21 @@ class FoamCoverage(Analyzer):
         weight = high.mean()
         chroma = np.hypot(lab[:, :, 1].astype(float) - 128, lab[:, :, 2].astype(float) - 128)[valid]
         colour_gap = chroma[~high].mean() - chroma[high].mean() if 0 < weight < 1 else 0
-        dense = (np.mean(mask[valid] > 0) >= self.DENSE_COVERAGE
-                 and weight >= 0.5 and colour_gap < 5)
-        result = mask.copy() if dense else mask | (veins.astype(np.uint8) * 255)
+        candidates = mask
+        if self.method == "colour" and self.water_v is None:
+            # Measure both colour modes before local contrast removes a shaded
+            # band. Keep calibration authoritative when a clean-water level exists.
+            candidates = np.zeros_like(mask)
+            for lo, hi in self.ranges:
+                candidates |= cv2.inRange(hsv, lo, hi)
+            if self.kernel is not None:
+                candidates = cv2.morphologyEx(candidates, cv2.MORPH_OPEN, self.kernel)
+                candidates = cv2.morphologyEx(candidates, cv2.MORPH_CLOSE, self.kernel)
+        dense = np.mean(candidates[valid] > 0) >= self.DENSE_COVERAGE and colour_gap < 5
+        # Restore low-saturation shade, but retain the local rejection of more
+        # saturated brown-water cells even inside an otherwise dense layer.
+        shaded = candidates & ((hsv[:, :, 1] <= self.local_max_saturation).astype(np.uint8) * 255)
+        result = mask | shaded if dense else mask | (veins.astype(np.uint8) * 255)
         if self.method == "reference":
             return result
         # Compute statistics inside the measured water region only. A nearly

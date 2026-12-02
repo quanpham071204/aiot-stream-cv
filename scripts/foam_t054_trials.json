@@ -1,0 +1,622 @@
+{
+  "max_trials": 6,
+  "trials": [
+    {
+      "id": "C1",
+      "dev": {
+        "ref_claude": {
+          "mae": 5.278571428571429,
+          "bias": 2.335714285714285
+        },
+        "ref_pct": {
+          "mae": 7.307142857142858,
+          "bias": -5.735714285714287
+        }
+      },
+      "rows": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "foam_pct": 70.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "foam_pct": 26.2,
+          "ref_claude": 15,
+          "ref_pct": 20
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "foam_pct": 41.0,
+          "ref_claude": 40,
+          "ref_pct": 55
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "foam_pct": 44.2,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "foam_pct": 89.0,
+          "ref_claude": 85,
+          "ref_pct": 90
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "foam_pct": 69.7,
+          "ref_claude": 65,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "foam_pct": 54.0,
+          "ref_claude": 50,
+          "ref_pct": 80
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "foam_pct": 39.8,
+          "ref_claude": 30,
+          "ref_pct": 35
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "foam_pct": 44.5,
+          "ref_claude": 40,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "foam_pct": 59.6,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "foam_pct": 67.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "foam_pct": 49.4,
+          "ref_claude": 45,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "foam_pct": 69.3,
+          "ref_claude": 75,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "foam_pct": 90.8,
+          "ref_claude": 97,
+          "ref_pct": 95
+        }
+      ],
+      "diagnostics": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "coverage": 70.1,
+          "raw_coverage": 72.40885416666667,
+          "colour_coverage": 76.28255208333333,
+          "ab_gap": 5.447017849496877,
+          "bright_fraction": 0.7186979166666667,
+          "chroma_gap": -5.069145231267186,
+          "low_match": 0.16145158304017773,
+          "mode_gap": 69.1751842777409
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "coverage": 26.2,
+          "raw_coverage": 25.138020833333336,
+          "colour_coverage": 24.606770833333332,
+          "ab_gap": 15.282486428637359,
+          "bright_fraction": 0.3184505208333333,
+          "chroma_gap": -9.60188446087061,
+          "low_match": 0.028485184265326785,
+          "mode_gap": 110.70252022291673
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "coverage": 41.0,
+          "raw_coverage": 40.7578125,
+          "colour_coverage": 38.30859375,
+          "ab_gap": 4.08946259652021,
+          "bright_fraction": 0.42444010416666667,
+          "chroma_gap": -1.5303440164729754,
+          "low_match": 0.08895323846797729,
+          "mode_gap": 93.53569734134356
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "coverage": 44.2,
+          "raw_coverage": 53.52343750000001,
+          "colour_coverage": 56.188802083333336,
+          "ab_gap": 0.06707041000728367,
+          "bright_fraction": 0.5529947916666667,
+          "chroma_gap": 0.30886192245359645,
+          "low_match": 0.16111272939120302,
+          "mode_gap": 91.6001594038279
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "coverage": 89.0,
+          "raw_coverage": 86.94140625,
+          "colour_coverage": 88.98307291666666,
+          "ab_gap": 1.7480444565263038,
+          "bright_fraction": 0.6537760416666667,
+          "chroma_gap": -1.0685156500275461,
+          "low_match": 0.6786009778112072,
+          "mode_gap": 56.33011397261251
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "coverage": 69.7,
+          "raw_coverage": 75.6796875,
+          "colour_coverage": 81.92578125,
+          "ab_gap": 8.896421358280424,
+          "bright_fraction": 0.711796875,
+          "chroma_gap": -4.874957810341815,
+          "low_match": 0.23967651576759735,
+          "mode_gap": 67.56955265350429
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "coverage": 54.0,
+          "raw_coverage": 72.98567708333333,
+          "colour_coverage": 74.19791666666666,
+          "ab_gap": 2.066091390756164,
+          "bright_fraction": 0.6163541666666666,
+          "chroma_gap": -1.1715355339369538,
+          "low_match": 0.3400081455335324,
+          "mode_gap": 78.2087297499104
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "coverage": 39.8,
+          "raw_coverage": 34.16015625,
+          "colour_coverage": 32.561197916666664,
+          "ab_gap": 3.322188388200626,
+          "bright_fraction": 0.44255208333333335,
+          "chroma_gap": -1.6104240983800953,
+          "low_match": 0.05568532187237223,
+          "mode_gap": 63.84852256883627
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "coverage": 44.5,
+          "raw_coverage": 56.29036458333333,
+          "colour_coverage": 60.37109375000001,
+          "ab_gap": 1.5777173754857226,
+          "bright_fraction": 0.5120182291666666,
+          "chroma_gap": 1.746073618735708,
+          "low_match": 0.25946580569415906,
+          "mode_gap": 80.6861127864448
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "coverage": 59.6,
+          "raw_coverage": 67.90104166666666,
+          "colour_coverage": 69.03255208333333,
+          "ab_gap": 1.713685419791405,
+          "bright_fraction": 0.7424088541666667,
+          "chroma_gap": 2.4859150068095346,
+          "low_match": 0.1374917858767629,
+          "mode_gap": 98.28604702534682
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "coverage": 67.1,
+          "raw_coverage": 63.47135416666667,
+          "colour_coverage": 65.3203125,
+          "ab_gap": 0.6477523985777226,
+          "bright_fraction": 0.7150260416666666,
+          "chroma_gap": 0.8601510794291993,
+          "low_match": 0.09193091474001645,
+          "mode_gap": 108.87654183374454
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "coverage": 49.4,
+          "raw_coverage": 48.302083333333336,
+          "colour_coverage": 49.9453125,
+          "ab_gap": 6.596765421773437,
+          "bright_fraction": 0.53125,
+          "chroma_gap": 1.6069870238759592,
+          "low_match": 0.05480555555555556,
+          "mode_gap": 91.99585294117647
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "coverage": 69.3,
+          "raw_coverage": 69.60546875,
+          "colour_coverage": 74.65885416666667,
+          "ab_gap": 1.7506528123986829,
+          "bright_fraction": 0.7436588541666667,
+          "chroma_gap": 0.010264871144114451,
+          "low_match": 0.08111952049575863,
+          "mode_gap": 82.24262305095759
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "coverage": 90.8,
+          "raw_coverage": 86.07291666666667,
+          "colour_coverage": 90.84505208333333,
+          "ab_gap": 1.293997310187387,
+          "bright_fraction": 0.8865364583333334,
+          "chroma_gap": 1.4804023536254594,
+          "low_match": 0.02673858159283911,
+          "mode_gap": 118.36463881686684
+        }
+      ],
+      "synthetic": [
+        {
+          "shadow_fraction": 0.5,
+          "local_filters": false,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.5,
+          "local_filters": true,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.6,
+          "local_filters": false,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.6,
+          "local_filters": true,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.7,
+          "local_filters": false,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.7,
+          "local_filters": true,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.8,
+          "local_filters": false,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.8,
+          "local_filters": true,
+          "coverage": 100.0
+        }
+      ],
+      "source_sha256": "bbf2301c28cfd370e58995287c1ccc352bdc09ccfd3a94854de922df4e53ca92",
+      "measured_at_utc": "2026-12-02T07:19:53.396914+00:00"
+    },
+    {
+      "id": "C2",
+      "dev": {
+        "ref_claude": {
+          "mae": 5.257142857142858,
+          "bias": 2.3142857142857136
+        },
+        "ref_pct": {
+          "mae": 7.328571428571428,
+          "bias": -5.757142857142857
+        }
+      },
+      "rows": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "foam_pct": 70.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "foam_pct": 26.2,
+          "ref_claude": 15,
+          "ref_pct": 20
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "foam_pct": 41.0,
+          "ref_claude": 40,
+          "ref_pct": 55
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "foam_pct": 44.2,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "foam_pct": 88.7,
+          "ref_claude": 85,
+          "ref_pct": 90
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "foam_pct": 69.7,
+          "ref_claude": 65,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "foam_pct": 54.0,
+          "ref_claude": 50,
+          "ref_pct": 80
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "foam_pct": 39.8,
+          "ref_claude": 30,
+          "ref_pct": 35
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "foam_pct": 44.5,
+          "ref_claude": 40,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "foam_pct": 59.6,
+          "ref_claude": 50,
+          "ref_pct": 60
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "foam_pct": 67.1,
+          "ref_claude": 70,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "foam_pct": 49.4,
+          "ref_claude": 45,
+          "ref_pct": 50
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "foam_pct": 69.3,
+          "ref_claude": 75,
+          "ref_pct": 75
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "foam_pct": 90.8,
+          "ref_claude": 97,
+          "ref_pct": 95
+        }
+      ],
+      "diagnostics": [
+        {
+          "image": "SH- bot-trang-tang-sinh-bat-thuong.jpg",
+          "coverage": 70.1,
+          "raw_coverage": 72.40885416666667,
+          "colour_coverage": 76.28255208333333,
+          "ab_gap": 5.447017849496877,
+          "bright_fraction": 0.7186979166666667,
+          "chroma_gap": -5.069145231267186,
+          "low_match": 0.16145158304017773,
+          "mode_gap": 69.1751842777409
+        },
+        {
+          "image": "SH-bot-den-xam-01.jpg",
+          "coverage": 26.2,
+          "raw_coverage": 25.138020833333336,
+          "colour_coverage": 24.606770833333332,
+          "ab_gap": 15.282486428637359,
+          "bright_fraction": 0.3184505208333333,
+          "chroma_gap": -9.60188446087061,
+          "low_match": 0.028485184265326785,
+          "mode_gap": 110.70252022291673
+        },
+        {
+          "image": "SH-bot-den-xam-04.jpg",
+          "coverage": 41.0,
+          "raw_coverage": 40.7578125,
+          "colour_coverage": 38.30859375,
+          "ab_gap": 4.08946259652021,
+          "bright_fraction": 0.42444010416666667,
+          "chroma_gap": -1.5303440164729754,
+          "low_match": 0.08895323846797729,
+          "mode_gap": 93.53569734134356
+        },
+        {
+          "image": "SH-bot-den-xam-07.jpg",
+          "coverage": 44.2,
+          "raw_coverage": 53.52343750000001,
+          "colour_coverage": 56.188802083333336,
+          "ab_gap": 0.06707041000728367,
+          "bright_fraction": 0.5529947916666667,
+          "chroma_gap": 0.30886192245359645,
+          "low_match": 0.16111272939120302,
+          "mode_gap": 91.6001594038279
+        },
+        {
+          "image": "sh-bot-nau-vang-02.jpg",
+          "coverage": 88.7,
+          "raw_coverage": 86.94140625,
+          "colour_coverage": 88.98307291666666,
+          "ab_gap": 1.7480444565263038,
+          "bright_fraction": 0.6537760416666667,
+          "chroma_gap": -1.0685156500275461,
+          "low_match": 0.6786009778112072,
+          "mode_gap": 56.33011397261251
+        },
+        {
+          "image": "sh-bot-nau-vang-03.jpg",
+          "coverage": 69.7,
+          "raw_coverage": 75.6796875,
+          "colour_coverage": 81.92578125,
+          "ab_gap": 8.896421358280424,
+          "bright_fraction": 0.711796875,
+          "chroma_gap": -4.874957810341815,
+          "low_match": 0.23967651576759735,
+          "mode_gap": 67.56955265350429
+        },
+        {
+          "image": "sh-bot-nau-vang-04.jpg",
+          "coverage": 54.0,
+          "raw_coverage": 72.98567708333333,
+          "colour_coverage": 74.19791666666666,
+          "ab_gap": 2.066091390756164,
+          "bright_fraction": 0.6163541666666666,
+          "chroma_gap": -1.1715355339369538,
+          "low_match": 0.3400081455335324,
+          "mode_gap": 78.2087297499104
+        },
+        {
+          "image": "sh-bot-nau-vang-07.jpg",
+          "coverage": 39.8,
+          "raw_coverage": 34.16015625,
+          "colour_coverage": 32.561197916666664,
+          "ab_gap": 3.322188388200626,
+          "bright_fraction": 0.44255208333333335,
+          "chroma_gap": -1.6104240983800953,
+          "low_match": 0.05568532187237223,
+          "mode_gap": 63.84852256883627
+        },
+        {
+          "image": "sh-bot-trang-04.jpg",
+          "coverage": 44.5,
+          "raw_coverage": 56.29036458333333,
+          "colour_coverage": 60.37109375000001,
+          "ab_gap": 1.5777173754857226,
+          "bright_fraction": 0.5120182291666666,
+          "chroma_gap": 1.746073618735708,
+          "low_match": 0.25946580569415906,
+          "mode_gap": 80.6861127864448
+        },
+        {
+          "image": "sh-bot-trang-05.jpg",
+          "coverage": 59.6,
+          "raw_coverage": 67.90104166666666,
+          "colour_coverage": 69.03255208333333,
+          "ab_gap": 1.713685419791405,
+          "bright_fraction": 0.7424088541666667,
+          "chroma_gap": 2.4859150068095346,
+          "low_match": 0.1374917858767629,
+          "mode_gap": 98.28604702534682
+        },
+        {
+          "image": "sh-bot-trang-06.jpg",
+          "coverage": 67.1,
+          "raw_coverage": 63.47135416666667,
+          "colour_coverage": 65.3203125,
+          "ab_gap": 0.6477523985777226,
+          "bright_fraction": 0.7150260416666666,
+          "chroma_gap": 0.8601510794291993,
+          "low_match": 0.09193091474001645,
+          "mode_gap": 108.87654183374454
+        },
+        {
+          "image": "sh-bot-trang-08.jpg",
+          "coverage": 49.4,
+          "raw_coverage": 48.302083333333336,
+          "colour_coverage": 49.9453125,
+          "ab_gap": 6.596765421773437,
+          "bright_fraction": 0.53125,
+          "chroma_gap": 1.6069870238759592,
+          "low_match": 0.05480555555555556,
+          "mode_gap": 91.99585294117647
+        },
+        {
+          "image": "sh-bot-trang-09.jpg",
+          "coverage": 69.3,
+          "raw_coverage": 69.60546875,
+          "colour_coverage": 74.65885416666667,
+          "ab_gap": 1.7506528123986829,
+          "bright_fraction": 0.7436588541666667,
+          "chroma_gap": 0.010264871144114451,
+          "low_match": 0.08111952049575863,
+          "mode_gap": 82.24262305095759
+        },
+        {
+          "image": "sh-bot-trang.jpg",
+          "coverage": 90.8,
+          "raw_coverage": 86.07291666666667,
+          "colour_coverage": 90.84505208333333,
+          "ab_gap": 1.293997310187387,
+          "bright_fraction": 0.8865364583333334,
+          "chroma_gap": 1.4804023536254594,
+          "low_match": 0.02673858159283911,
+          "mode_gap": 118.36463881686684
+        }
+      ],
+      "synthetic": [
+        {
+          "shadow_fraction": 0.5,
+          "local_filters": false,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.5,
+          "local_filters": true,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.6,
+          "local_filters": false,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.6,
+          "local_filters": true,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.7,
+          "local_filters": false,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.7,
+          "local_filters": true,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.8,
+          "local_filters": false,
+          "coverage": 100.0
+        },
+        {
+          "shadow_fraction": 0.8,
+          "local_filters": true,
+          "coverage": 100.0
+        }
+      ],
+      "source_sha256": "ef6367ced9439e239c5c9b0feb7952c6f76faf0d0e9d24f54421b383bb30b42a",
+      "measured_at_utc": "2026-12-02T07:22:09.240223+00:00"
+    }
+  ],
+  "selected": "C2",
+  "baseline_commit": "03fe36c86b9e016d9be0a4086891859892f237a2",
+  "selection_target": "14 dev images + synthetic regression + dev clips 1-4; no holdout/test tuning",
+  "descriptions": {
+    "C1": "Dense >=.85 on pre-local colour candidates; remove bright-weight guard; restore all candidates. Rejected: brown-water cell unit test regressed.",
+    "C2": "C1, but restore only S<=local_max_saturation(80). Dense chroma gap<5 unchanged. Selected: synthetic all100%; dev MAE5.257; brown-water cell test preserved."
+  },
+  "default_policy": "Freeze with surface_refine=True. On any final acceptance FAIL, switch only default False in a separate commit; no further tuning or holdout/test reruns.",
+  "selected_source_sha256": "ef6367ced9439e239c5c9b0feb7952c6f76faf0d0e9d24f54421b383bb30b42a",
+  "frozen_at_utc": "2026-12-02T07:25:21.309956+00:00",
+  "quota_before": "unknown: usage tool unavailable",
+  "quota_after": "unknown: usage tool unavailable",
+  "frozen_file_hashes": {
+    "aiot/analyzers/foam.py": "ef6367ced9439e239c5c9b0feb7952c6f76faf0d0e9d24f54421b383bb30b42a",
+    "tests/test_foam_surface.py": "c37fd69f1e6de53a1bec05c2212c97de507f24cf8d44cd065ec519b0c77eb9e0",
+    "tests/test_analyzers.py": "da5827e7bd8211135e37ecd5bf2000bc0ce10175abe1319ea2c1e451e0c1c56a",
+    "tests/test_cross_gpt_r3_foam.py": "077fac7edf788f736980568232820d41135b6e6a957af9db3d7f554b221fb307"
+  },
+  "dev_video": "C2 vs03fe36c: all observations on four dev clips identical (10 warmup,2fps). No hand masks for dev videos."
+}
