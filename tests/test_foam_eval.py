@@ -29,7 +29,8 @@ def test_only_rejects_invalid_selection_before_reading(tmp_path, monkeypatch, li
         foam_eval.main()
 
 
-def test_summary_only_filters_and_writes_both_errors(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("flag,expected", [(None, None), ("--surface-refine", True), ("--no-surface-refine", False)])
+def test_summary_only_filters_and_writes_both_errors(tmp_path, monkeypatch, capsys, flag, expected):
     (tmp_path / "a.jpg").touch()
     (tmp_path / "b.jpg").touch()
     only = tmp_path / "only.txt"
@@ -38,6 +39,8 @@ def test_summary_only_filters_and_writes_both_errors(tmp_path, monkeypatch, caps
     rois.write_text(json.dumps({"a.jpg": {"ref_pct": 10, "ref_claude": 25}}), encoding="utf-8")
     out = tmp_path / "sheet.jpg"
     args = ["foam_eval", str(tmp_path), "--only", str(only), "--summary-only", "--rois", str(rois), "--out", str(out)]
+    if flag:
+        args.append(flag)
     monkeypatch.setattr(sys, "argv", args)
     reads = []
     monkeypatch.setattr(foam_eval.np, "fromfile", lambda path, *a: reads.append(path) or np.array([1], dtype=np.uint8))
@@ -45,7 +48,8 @@ def test_summary_only_filters_and_writes_both_errors(tmp_path, monkeypatch, caps
 
     class FakeCoverage:
         def __init__(self, **kwargs):
-            pass
+            assert kwargs.get("surface_refine") is expected
+            assert ("surface_refine" in kwargs) == (expected is not None)
 
         def coverage(self, img):
             return 20.0
@@ -69,9 +73,12 @@ def test_summary_only_filters_and_writes_both_errors(tmp_path, monkeypatch, caps
     assert "a.jpg" not in output
 
 
-def test_testset_override_reaches_pipeline_without_mutating_clip(tmp_path, monkeypatch):
+@pytest.mark.parametrize("override", [None, True, False])
+def test_testset_override_reaches_pipeline_without_mutating_clip(tmp_path, monkeypatch, override):
     clip = {"id": "fake", "uri": "unused", "analyzers": {"foam_coverage": {"smooth_tau_s": 9}}}
     args = Namespace(smooth_tau=2.0, model=None, analyze_fps=None, detect_fps=None, warmup=0)
+    if override is not None:
+        args.surface_refine = override
     captured = []
     monkeypatch.setattr(eval_testset, "build_analyzers", lambda cfg: captured.append(cfg) or [])
     monkeypatch.setattr(eval_testset, "build_stabilizer", lambda cfg: None)
@@ -89,15 +96,21 @@ def test_testset_override_reaches_pipeline_without_mutating_clip(tmp_path, monke
     monkeypatch.setattr(eval_testset, "EvalPipeline", FakePipeline)
     eval_testset.evaluate(clip, args, tmp_path)
     assert captured[0]["foam_coverage"]["smooth_tau_s"] == 2.0
+    assert captured[0]["foam_coverage"].get("surface_refine") is override
+    assert ("surface_refine" in captured[0]["foam_coverage"]) == (override is not None)
     assert clip["analyzers"]["foam_coverage"] == {"smooth_tau_s": 9}
 
 
-def test_testset_summary_records_smooth_override(tmp_path, monkeypatch):
+@pytest.mark.parametrize("flag,expected", [(None, None), ("--surface-refine", True), ("--no-surface-refine", False)])
+def test_testset_summary_records_smooth_override(tmp_path, monkeypatch, flag, expected):
     manifest = tmp_path / "manifest.yaml"
     manifest.write_text("frozen: test\ntest: []\n", encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", ["eval_testset", "--manifest", str(manifest), "--out", str(tmp_path),
-                                      "--smooth-tau", "4"])
+    args = ["eval_testset", "--manifest", str(manifest), "--out", str(tmp_path), "--smooth-tau", "4"]
+    if flag:
+        args.append(flag)
+    monkeypatch.setattr(sys, "argv", args)
     eval_testset.main()
     summary = json.loads((tmp_path / "ket_qua.json").read_text(encoding="utf-8"))
     assert summary["smooth_tau_s"] == 4.0
+    assert summary["surface_refine"] is expected
     assert "smooth_tau_s: 4.0" in (tmp_path / "ket_qua.md").read_text(encoding="utf-8")

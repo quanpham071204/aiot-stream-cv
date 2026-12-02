@@ -21,3 +21,26 @@
 - Codex A sửa analyzer, chọn cấu hình, đối chiếu số liệu; subagent **gpt-6.1-terra** sửa CLI/tests và review.
 - Quota trước/sau: **không xác định** (không có công cụ usage); không đổi model chính, không gọi API trả phí.
 - Giới hạn: chưa giải quyết đầy đủ bọt gân mảnh/bong bóng vàng lớn; bảo vệ vùng trắng vẫn có thể giữ chói.
+
+
+# T053-A — cấu hình chốt trước đo giữ lại/video, 2026-12-02
+
+- Bỏ C4 tại `0368b1c`: 218 passed, 3 skipped; 29/29 mask mặc định khớp `9e80d44`.
+- Đúng 8 cấu hình C1–C8, chỉ dùng 14 ảnh dev; chi tiết `scripts/foam_t053_trials.json`.
+- Chọn C8: top-hat L Gaussian3, cỡ 7/15/31, contrast max(24, .08L), S<=80;
+  bỏ ứng viên chói S<=20/V>=248/vùng<=20px; Otsu gap>=50, separability>=.60,
+  trọng số mode .02–.98; bảo vệ lớp kín >=.85 với chroma; blend ngưỡng .5.
+- Dev MAE ref_claude 8.350 -> 5.464; ref_pct 5.836 -> 7.793. Không dùng ROI ngoài mặt nước để chọn ngưỡng.
+- Bổ sung test nước nâu/gân kem, bọt kín, gân mảnh nước đen, chói, ảnh8x8, polygon/exclude, calibration.
+- Review Terra phát hiện ảnh ngoài polygon ảnh hưởng top-hat sát biên: sửa nearest-valid extension,
+  thêm test hồi quy; không đổi hằng số và dự đoán dev không đổi.
+- Đã chạy clip dev 1–4 qua pipeline, 10 warmup/2fps, có ảnh trước/sau. Chưa có mask chuẩn dev;
+  tăng coverage tối đa lần lượt 3.9/2.9/2.2/3.8 điểm chưa chứng minh mọi pixel mới là bọt.
+- Chốt mặc định True để kiểm thử triển khai. Nếu bất kỳ tiêu chí giữ lại/video FAIL,
+  chỉ đổi default False trong commit riêng, không chỉnh ngưỡng hoặc đo lại giữ lại/test.
+- Đây là lần dùng thứ hai của tập giữ lại (lần đầu T052); baseline giữ lại chỉ xem tổng.
+- Sau commit chốt: đo giữ lại đúng một lần và video test đúng một lần; montage tạo sau cả hai.
+- Không đổi nhãn/ROI/manifest/labels; không push. Temp ngoài repo; output dưới output/t053.
+- Codex A sửa analyzer/chọn cấu hình/kiểm chứng; gpt-6.1-terra bỏ CLI C4, thêm CLI/tests, review.
+- Quota trước/sau không xác định, không có công cụ usage; không cài thêm package.
+- Chưa kiểm camera thật/luồng dài/hiệu năng chuẩn hóa; không có bộ dò riêng bong bóng vàng lớn.

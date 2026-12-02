@@ -94,9 +94,13 @@ def evaluate(clip: dict, args, out: Path) -> dict:
         if mask_dir and mask_dir.is_dir() else []
     times = sorted(set(times) | set(mask_times))
     fc_cfg = clip.get("analyzers", {}).get("foam_coverage")
-    if fc_cfg is not None and args.smooth_tau is not None:
+    surface_refine = getattr(args, "surface_refine", None)
+    if fc_cfg is not None and (args.smooth_tau is not None or surface_refine is not None):
         fc_new = dict(fc_cfg)
-        fc_new["smooth_tau_s"] = args.smooth_tau
+        if args.smooth_tau is not None:
+            fc_new["smooth_tau_s"] = args.smooth_tau
+        if surface_refine is not None:
+            fc_new["surface_refine"] = surface_refine
         clip = {**clip, "analyzers": {**clip["analyzers"], "foam_coverage": fc_new}}
 
     rules = [ZoneIntrusionRule(z["id"], z["polygon"], z.get("min_dwell_s", 1.0), z.get("lost_timeout_s", 2.0),
@@ -201,6 +205,8 @@ def main():
     ap.add_argument("--warmup", type=int, default=10, help="frames always analysed at the start")
     ap.add_argument("--smooth-tau", type=float, default=None,
                     help="override foam_coverage smooth_tau_s (seconds) on every clip")
+    ap.add_argument("--surface-refine", action=argparse.BooleanOptionalAction, default=None,
+                    help="override foam_coverage surface_refine on every clip")
     ap.add_argument("--model", help="object model weights; without it foreign_object is not scored")
     ap.add_argument("--conf", type=float, default=0.20)
     ap.add_argument("--tol", type=float, default=2.0, help="event time tolerance (s)")
@@ -226,12 +232,14 @@ def main():
     summary = {"manifest": str(Path(args.manifest).relative_to(ROOT)) if Path(args.manifest).is_relative_to(ROOT)
                else args.manifest, "frozen": str(man.get("frozen")), "split": args.split,
                "analyze_fps": args.analyze_fps, "detect_fps": args.detect_fps, "smooth_tau_s": args.smooth_tau,
+               "surface_refine": args.surface_refine,
                "model": args.model, "conf": args.conf if args.model else None,
                "foam_mae_mean": round(mean(maes), 1) if maes else None, "clips": results}
     (out / "ket_qua.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     L = [f"# Kết quả trên tập test ({args.split}, khóa {man.get('frozen')})", "",
          f"- analyze_fps: {args.analyze_fps or 'mọi khung'}; detect_fps: {args.detect_fps or 'mọi khung'}; "
          f"smooth_tau_s: {args.smooth_tau or 'theo manifest'}; "
+         f"surface_refine: {args.surface_refine if args.surface_refine is not None else 'theo manifest'}; "
          f"model vật lạ: {args.model or 'không chạy'}",
          f"- MAE bọt trung bình: **{fmt(summary['foam_mae_mean'])} điểm %** trên {len(maes)} clip", "",
          "| Clip | Cách đo | MAE | Sai lớn nhất | IoU | Nhãn | Khung phân tích"

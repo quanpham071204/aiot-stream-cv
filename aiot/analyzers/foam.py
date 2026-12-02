@@ -18,6 +18,9 @@
    Optionally (``brighter_than_local``) a fairly colourless pixel that is brighter than
    its neighbourhood counts as foam even without a colour match: dull grey-brown foam
    veins on dark water (advisor photo SH-bot-den-xam-05, traced by hand).
+   ``surface_refine`` adds thin light veins with multiscale white top-hat, then
+   separates bright foam from similarly coloured water only when two lightness
+   modes are well separated. Set it to False to retain colour-only behaviour.
 3. Morphological open/close removes speckle and fills foam patches.
 4. Coverage = foam pixels / ROI pixels, smoothed with an exponential moving average.
 
@@ -72,10 +75,11 @@ class FoamCoverage(Analyzer):
                  local_max_saturation: int = 80, method: str = "colour",
                  polygon: Optional[Sequence[Sequence[float]]] = None, exclude: Optional[Sequence] = None,
                  ref_brighter: float = 30.0, ref_saturated: float = 30.0, ref_saturated_brighter: float = 20.0,
-                 smooth_tau_s: Optional[float] = None):
+                 smooth_tau_s: Optional[float] = None, surface_refine: bool = True):
         if method not in ("colour", "reference"):
             raise ValueError("foam_coverage.method must be 'colour' or 'reference'")
         self.method = method
+        self.surface_refine = surface_refine
         if method == "reference" and calibrate is None:
             calibrate = "first_frames"   # the reference method cannot run without a clean-tank reference
         if polygon is not None and len(polygon) < 3:
@@ -232,9 +236,11 @@ class FoamCoverage(Analyzer):
 
     def mask(self, frame: np.ndarray) -> np.ndarray:
         self._check_shape(frame)
-        hsv = cv2.cvtColor(self.surface(frame), cv2.COLOR_BGR2HSV)
+        surface = self.surface(frame)
+        hsv = cv2.cvtColor(surface, cv2.COLOR_BGR2HSV)
         if self.method == "reference":
-            return self._reference_mask(hsv)
+            m = self._reference_mask(hsv)
+            return self._refine_surface(m, surface, hsv, frame.shape) if self.surface_refine else m
         m = np.zeros(hsv.shape[:2], np.uint8)
         for lo, hi in self.ranges:
             m |= cv2.inRange(hsv, lo, hi)
@@ -249,7 +255,7 @@ class FoamCoverage(Analyzer):
             m = cv2.morphologyEx(m, cv2.MORPH_OPEN, self.kernel)
             m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, self.kernel)
         if self.darker_than_local is None and self.brighter_than_local is None:
-            return m
+            return self._refine_surface(m, surface, hsv, frame.shape) if self.surface_refine else m
         v = hsv[:, :, 2].astype(np.float32)
         rel = v - cv2.blur(v, self.local_window)   # brightness relative to the neighbourhood
         above = None if self.water_v is None else v - self.water_v
@@ -273,7 +279,81 @@ class FoamCoverage(Analyzer):
             m |= add
         if self.kernel is not None:  # re-join foam split by small dark bubble gaps
             m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, self.kernel)
-        return m
+        return self._refine_surface(m, surface, hsv, frame.shape) if self.surface_refine else m
+
+    # Fixed on the development split; never adjusted from holdout/video-test results.
+    MODE_GAP = 50.0
+    MODE_SEPARATION = 0.6
+    DENSE_COVERAGE = 0.85
+    VEIN_CONTRAST = 24.0
+    VEIN_SCALES = (7, 15, 31)
+    MODE_BLEND = 0.5
+
+    def _refine_surface(self, mask: np.ndarray, surface: np.ndarray,
+                        hsv: np.ndarray, shape: tuple) -> np.ndarray:
+        region = self.region(shape)
+        valid = np.ones(mask.shape, bool) if region is None else region
+        lab = cv2.cvtColor(surface, cv2.COLOR_BGR2LAB)
+        light = lab[:, :, 0]
+        if region is not None:
+            # Extend measured pixels across masked boundaries, so excluded image
+            # content cannot influence the new local contrast calculation.
+            _, nearest = cv2.distanceTransformWithLabels((~valid).astype(np.uint8), cv2.DIST_L2, 5,
+                                                         labelType=cv2.DIST_LABEL_PIXEL)
+            light = light[valid][nearest - 1]
+        detail = cv2.GaussianBlur(light, (3, 3), 0)
+        value = hsv[:, :, 2].astype(np.float32)
+        response = np.zeros_like(light)
+        for size in self.VEIN_SCALES:
+            size = min(size, min(light.shape) // 2 * 2 - 1)
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
+            opened = cv2.morphologyEx(detail, cv2.MORPH_OPEN, kernel)
+            # Smoothing suppresses water noise; the original pixel must also be
+            # bright, otherwise a nearby foam/excluded patch creates a dark halo.
+            contrast = cv2.min(cv2.subtract(detail, opened), cv2.subtract(light, opened))
+            response = np.maximum(response, contrast)
+        veins = (response >= np.maximum(self.VEIN_CONTRAST, light.astype(float) * 0.08))
+        veins &= hsv[:, :, 1] <= self.local_max_saturation
+        if self.method == "reference":
+            veins &= value - self.ref_v >= self.ref_brighter
+        elif self.water_v is not None:
+            veins &= value - self.water_v >= self.brighter_than_water
+        # Small almost-white, colourless glints are not new foam candidates.
+        glint = (hsv[:, :, 1] <= 20) & (value >= 248) & valid
+        count, labels, components, _ = cv2.connectedComponentsWithStats(glint.astype(np.uint8))
+        small = np.zeros(count, bool)
+        small[1:] = components[1:, cv2.CC_STAT_AREA] <= 20
+        veins &= ~small[labels] & valid
+        samples = light[valid]
+        threshold, _ = cv2.threshold(samples, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        high = samples > threshold
+        weight = high.mean()
+        chroma = np.hypot(lab[:, :, 1].astype(float) - 128, lab[:, :, 2].astype(float) - 128)[valid]
+        colour_gap = chroma[~high].mean() - chroma[high].mean() if 0 < weight < 1 else 0
+        dense = (np.mean(mask[valid] > 0) >= self.DENSE_COVERAGE
+                 and weight >= 0.5 and colour_gap < 5)
+        result = mask.copy() if dense else mask | (veins.astype(np.uint8) * 255)
+        if self.method == "reference":
+            return result
+        # Compute statistics inside the measured water region only. A nearly
+        # closed foam layer and a single mode must not be split by force.
+        if dense:
+            return result
+        if not 0.02 < weight < 0.98:
+            return result
+        low_center, high_center = samples[~high].mean(), samples[high].mean()
+        gap = high_center - low_center
+        separation = weight * (1 - weight) * gap * gap / max(float(samples.var()), 1e-6)
+        lower = valid & (light <= threshold)
+        if gap >= self.MODE_GAP and separation >= self.MODE_SEPARATION:
+            matched = light[valid & (mask > 0)]
+            if matched.size and np.mean(mask[lower] > 0) >= 0.12:
+                cut, _ = cv2.threshold(matched, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+                hi = matched > cut
+                if hi.any() and (~hi).any() and matched[hi].mean() - matched[~hi].mean() >= 40:
+                    threshold = (1 - self.MODE_BLEND) * threshold + self.MODE_BLEND * cut
+            result &= ((light > threshold) & valid).astype(np.uint8) * 255
+        return result
 
     def frame_mask(self, shape: tuple) -> Optional[np.ndarray]:
         """Last foam mask mapped back to frame pixels (boolean, ``shape[:2]``), or None before the first mask."""
