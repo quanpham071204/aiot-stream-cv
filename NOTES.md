@@ -14,10 +14,10 @@
 - Không sửa nhãn, ROI, manifest. Không xem ảnh/overlay giữ lại hoặc từng clip test trong lúc chỉnh.
 - Chốt code/commit trước khi đo holdout và video lần cuối; sau đó chỉ viết báo cáo ở AI/_nhom.
 - Bằng chứng cục bộ: `output/t052/` (ảnh/CSV dev, baseline tổng, log pytest/video).
-- Báo cáo kết thúc: `D:/Hoc/261/AI/_nhom/cho-claude/T052-A-ketqua.md` (PASS/FAIL sau đo cuối).
+- Báo cáo kết thúc: báo cáo T052-A trong thư mục nhóm AI (ngoài repo) (PASS/FAIL sau đo cuối).
 - Python venv chỉ định không chạy do quyền sandbox; dùng Python 3.12.14 có sẵn của Codex
   với `PYTHONPATH` trỏ site-packages venv project; `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`.
-- Temp pytest dùng đường dẫn ASCII trong `D:/Hoc/261/AI/_nhom/`; không cài thêm package.
+- Temp pytest dùng đường dẫn ASCII ngoài repo; không cài thêm package.
 - Codex A sửa analyzer, chọn cấu hình, đối chiếu số liệu; subagent **gpt-6.1-terra** sửa CLI/tests và review.
 - Quota trước/sau: **không xác định** (không có công cụ usage); không đổi model chính, không gọi API trả phí.
 - Giới hạn: chưa giải quyết đầy đủ bọt gân mảnh/bong bóng vàng lớn; bảo vệ vùng trắng vẫn có thể giữ chói.
