@@ -52,7 +52,7 @@ def build(cfg: dict) -> tuple[dict[str, SourcePipeline], EventStore]:
         rules = [ZoneIntrusionRule(z["id"], z["polygon"], z.get("min_dwell_s", 1.0),
                                    z.get("lost_timeout_s", 2.0), z.get("classes"),
                                    z.get("event_type", "zone_intrusion"), z.get("foam_max"),
-                                   z.get("foam_below_conf", 0.5))
+                                   z.get("foam_below_conf", 0.5), z.get("tank_id"))
                  for z in s.get("zones", [])]
         clips = None
         if ev.get("clip", True):
@@ -60,7 +60,7 @@ def build(cfg: dict) -> tuple[dict[str, SourcePipeline], EventStore]:
                                  on_status=store.update_clip)
         pipelines[s["id"]] = SourcePipeline(source, tracker, rules, store, clips,
                                             offline_grace_s=st.get("offline_grace_s", 10.0),
-                                            analyzers=build_analyzers(s.get("analyzers")),
+                                            analyzers=build_analyzers(s.get("analyzers"), s.get("tanks")),
                                             stabilizer=build_stabilizer(s.get("stabilize")),
                                             analyze_fps=s.get("analyze_fps", st.get("analyze_fps")),
                                             detect_fps=s.get("detect_fps", st.get("detect_fps")),

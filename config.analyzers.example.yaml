@@ -71,3 +71,17 @@ events:
 api:
   host: 127.0.0.1
   port: 8080
+
+# One camera over several tanks: list them under `tanks` instead of (or next to) `analyzers`. Each tank has its
+# own analyzers; /observations gets `tanks: [{tank_id, name, foam_coverage, overflow}, ...]` and the tank's
+# overflow events carry `tank_id`. A zone may also set `tank_id` (foreign_object events then carry it).
+#   tanks:
+#     - id: tank_a
+#       name: Aeration tank A
+#       analyzers:
+#         foam_coverage: {roi: [[40, 60], [300, 60], [300, 400], [40, 400]], colors: [white, brown, grey, shadow]}
+#         overflow: {zone_id: floor_a, roi: [[40, 410], [300, 410], [300, 470], [40, 470]]}
+#     - id: tank_b
+#       analyzers:
+#         foam_coverage: {roi: [[340, 60], [600, 60], [600, 400], [340, 400]], colors: [white, brown, grey, shadow]}
+#         overflow: {zone_id: floor_b, roi: [[340, 410], [600, 410], [600, 470], [340, 470]]}

@@ -44,7 +44,7 @@ class ZoneIntrusionRule:
     def __init__(self, zone_id: str, polygon: list, min_dwell_s: float = 1.0,
                  lost_timeout_s: float = 2.0, classes: Optional[Iterable[str]] = None,
                  event_type: str = "zone_intrusion", foam_max: Optional[float] = None,
-                 foam_below_conf: float = 0.5):
+                 foam_below_conf: float = 0.5, tank_id: Optional[str] = None):
         if foam_max is not None and not 0 < foam_max <= 1:
             raise ValueError(f"zone {zone_id!r}: foam_max must be in (0, 1] (or omitted to turn it off)")
         if not 0 <= foam_below_conf <= 1:
@@ -57,6 +57,7 @@ class ZoneIntrusionRule:
         if polygon is None or len(polygon) < 3:
             raise ValueError(f"zone {zone_id!r}: polygon needs at least 3 points")
         self.event_type = event_type
+        self.tank_id = tank_id
         self.zone_id = zone_id
         self.polygon = polygon
         self.min_dwell_s = min_dwell_s
@@ -105,5 +106,6 @@ class ZoneIntrusionRule:
                     "confidence": round(tr.conf, 3),
                     "dwell_s": round(dwell, 2),
                     "bbox": [round(v, 1) for v in tr.bbox],
+                    **({"tank_id": self.tank_id} if self.tank_id is not None else {}),
                 })
         return events

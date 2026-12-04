@@ -53,7 +53,7 @@ class SourcePipeline:
         # detector, zone rules and analyzers see them, so ROIs drawn once stay on the water
         self.stabilizer = stabilizer
         self.analyzers = list(analyzers or [])
-        self._analyzer_ms: dict[str, deque[float]] = {a.name: deque(maxlen=stats_window) for a in self.analyzers}
+        self._analyzer_ms: dict[str, deque[float]] = {a.key: deque(maxlen=stats_window) for a in self.analyzers}
         self.analyzer_errors: Counter = Counter()
         self.tracker = tracker
         self.rules = rules
@@ -233,6 +233,8 @@ class SourcePipeline:
                 self.latest_observation["camera"] = self.stabilizer.measurement()
             if "foam_coverage" in measurements:  # flat copy: the field the dashboard reads
                 self.latest_observation["foam_coverage"] = measurements["foam_coverage"]
+            if "tanks" in measurements:  # one entry per tank of this camera, in config order
+                self.latest_observation["tanks"] = measurements["tanks"]
             if analyse and self.on_observation is not None:
                 self.on_observation(self.latest_observation, frame)
 
@@ -269,39 +271,53 @@ class SourcePipeline:
         return latency_ms
 
     def _foam_mask(self, frame: np.ndarray) -> Optional[np.ndarray]:
+        """Foam of every tank on this camera (union), for zones with foam_max."""
+        out = None
         for a in self.analyzers:
             if a.name == "foam_coverage" and getattr(a, "frame_mask", None) is not None:
-                return a.frame_mask(frame.shape)
-        return None
+                m = a.frame_mask(frame.shape)
+                if m is not None:
+                    out = m if out is None else np.maximum(out, m)
+        return out
 
     def _run_analyzers(self, frame: np.ndarray, t: float, annotated: Optional[np.ndarray] = None):
         """Run every enabled analyzer; a failing one reports status=error (never a fake 0%).
         Returns measurements, events and the analyzers that succeeded (to draw later); with
         ``annotated`` they are drawn onto it at once."""
-        measurements: dict[str, dict] = {}
+        measurements: dict = {}
+        tanks: dict[str, dict] = {}            # tank_id -> {"tank_id", "name", analyzer name -> measurement}
         events: list[tuple[str, dict]] = []
         ok: list[Analyzer] = []
-        foam_mask = None
+        foam_masks: dict = {}                  # tank_id (None = no tank) -> this frame's foam mask
         for a in self.analyzers:
+            if a.tank_id is None:
+                slot = measurements
+            else:
+                slot = tanks.setdefault(a.tank_id, {"tank_id": a.tank_id, "name": a.tank_name or a.tank_id})
             t0 = time.time()
             try:
-                if hasattr(a, "foam_mask"):            # water_colour: leave this frame's foam out of the water
-                    a.foam_mask = foam_mask
+                if hasattr(a, "foam_mask"):            # water_colour: leave this tank's foam out of the water
+                    a.foam_mask = foam_masks.get(a.tank_id)
                 res = a.process(frame, t)
             except Exception as e:  # noqa: BLE001 - isolate analyzers from each other
-                log.exception("[%s] analyzer %s failed", self.source.source_id, a.name)
-                self.analyzer_errors[a.name] += 1
-                measurements[a.name] = {"status": "error", "error": str(e), "updated_at": iso(t)}
+                log.exception("[%s] analyzer %s failed", self.source.source_id, a.key)
+                self.analyzer_errors[a.key] += 1
+                slot[a.name] = {"status": "error", "error": str(e), "updated_at": iso(t)}
                 continue
-            self._analyzer_ms[a.name].append((time.time() - t0) * 1000)
+            self._analyzer_ms[a.key].append((time.time() - t0) * 1000)
             if a.name == "foam_coverage" and res.measurement and res.measurement.get("status") == "ok":
-                foam_mask = a.frame_mask(frame.shape)
+                foam_masks[a.tank_id] = a.frame_mask(frame.shape)
             if res.measurement is not None:
-                measurements[a.name] = res.measurement
-            events.extend((a.event_type or a.name, payload) for payload in res.events)
+                slot[a.name] = res.measurement
+            for payload in res.events:
+                if a.tank_id is not None:
+                    payload = {**payload, "tank_id": a.tank_id}
+                events.append((a.event_type or a.name, payload))
             ok.append(a)
             if annotated is not None:
                 a.draw(annotated)
+        if tanks:
+            measurements["tanks"] = list(tanks.values())
         return measurements, events, ok
 
     def _check_health(self) -> None:

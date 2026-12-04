@@ -10,6 +10,18 @@ Analyzers are switched on/off per source in config::
       foam_coverage: {enabled: true, roi: [[x, y], [x, y], [x, y], [x, y]]}
       overflow:      {enabled: true, roi: [[x, y], ...], cooldown_s: 30}
 
+One camera watching several tanks lists them under ``tanks`` (next to or instead of ``analyzers``);
+each tank has its own analyzers, and its measurements and events carry its ``tank_id``::
+
+    tanks:
+      - id: tank_a
+        name: Aeration tank A        # optional, for the dashboard
+        analyzers:
+          foam_coverage: {roi: [...]}
+          overflow:      {roi: [...]}
+      - id: tank_b
+        analyzers: {...}
+
 Adding a feature = subclass ``Analyzer`` and add it to ``registry()``.
 """
 from __future__ import annotations
@@ -31,6 +43,13 @@ class Analyzer:
 
     name = "analyzer"
     event_type: Optional[str] = None
+    tank_id: Optional[str] = None      # set by build_analyzers for analyzers listed under ``tanks``
+    tank_name: Optional[str] = None
+
+    @property
+    def key(self) -> str:
+        """Unique per source: the analyzer name, prefixed with the tank id for tank analyzers."""
+        return self.name if self.tank_id is None else f"{self.tank_id}.{self.name}"
 
     def process(self, frame: np.ndarray, t: float) -> AnalyzerResult:  # pragma: no cover - interface
         raise NotImplementedError
@@ -47,15 +66,35 @@ def registry() -> dict[str, type[Analyzer]]:
     return {cls.name: cls for cls in (FoamCoverage, Overflow, WaterColour)}
 
 
-def build_analyzers(cfg: Optional[dict]) -> list[Analyzer]:
-    """Create the analyzers enabled in a source's ``analyzers`` config block."""
+def build_analyzers(cfg: Optional[dict], tanks: Optional[list] = None) -> list[Analyzer]:
+    """Create the analyzers enabled in a source's ``analyzers`` block and in each entry of ``tanks``."""
     known = registry()
-    out: list[Analyzer] = []
-    for name, opts in (cfg or {}).items():
-        opts = dict(opts or {})
-        if not opts.pop("enabled", True):
-            continue
-        if name not in known:
-            raise ValueError(f"unknown analyzer {name!r}; known: {sorted(known)}")
-        out.append(known[name](**opts))
+
+    def build(block: Optional[dict], where: str) -> list[Analyzer]:
+        if block is not None and not isinstance(block, dict):
+            raise ValueError(f"{where}: analyzers must be a mapping of analyzer name to options")
+        out: list[Analyzer] = []
+        for name, opts in (block or {}).items():
+            opts = dict(opts or {})
+            if not opts.pop("enabled", True):
+                continue
+            if name not in known:
+                raise ValueError(f"{where}: unknown analyzer {name!r}; known: {sorted(known)}")
+            out.append(known[name](**opts))
+        return out
+
+    out = build(cfg, "analyzers")
+    if tanks is not None and not isinstance(tanks, list):
+        raise ValueError("tanks must be a list of {id, analyzers}")
+    seen: set[str] = set()
+    for i, tank in enumerate(tanks or []):
+        tid = tank.get("id") if isinstance(tank, dict) else None
+        if not isinstance(tid, str) or not tid.strip():
+            raise ValueError(f"tanks[{i}]: needs a non-empty string id")
+        if tid in seen:
+            raise ValueError(f"tanks: duplicate id {tid!r}")
+        seen.add(tid)
+        for a in build(tank.get("analyzers"), f"tank {tid!r}"):
+            a.tank_id, a.tank_name = tid, tank.get("name")
+            out.append(a)
     return out

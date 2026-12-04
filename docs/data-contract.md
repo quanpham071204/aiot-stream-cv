@@ -56,6 +56,11 @@ One JSON object per line in `output/events.jsonl`, also returned by `GET /events
 Example `overflow` result: `{"zone_id": "tray_front", "changed_ratio": 1.0, "on_ratio": 0.15}`, with
 `evidence_path` and `evidence_clip` like other alerts.
 
+When the source watches several tanks (see [Several tanks on one camera](#several-tanks-on-one-camera)),
+`overflow` results and `foreign_object` results of a zone with `tank_id` also carry `tank_id`:
+`{"zone_id": "floor", "changed_ratio": 0.556, "on_ratio": 0.15, "tank_id": "tank_b"}`. Events of a
+single-tank source have no `tank_id`.
+
 Health events carry no evidence (`null`).
 
 ## History, detail and export (P2)
@@ -203,6 +208,29 @@ When analyzers are configured ([analyzers](analyzers.md)), each observation also
 `overflow.active` is `true` while the zone is in alarm. `foam_coverage` is absent when the analyzer is
 not configured. Consumers must treat a missing value or a non-`ok` status as unknown, not as 0 %.
 
+### Several tanks on one camera
+
+A source may list `tanks` in its config; each tank has an `id`, an optional display `name` and its own
+analyzers (foam ROI, overflow zone, water colour). The observation then has `tanks`, one entry per tank
+in config order, with the same per-analyzer objects as above (also present as `analyzers.tanks`):
+
+```json
+"tanks": [
+  {"tank_id": "tank_a", "name": "Tank A",
+   "foam_coverage": {"status": "ok", "foam_coverage_pct": 60.2, "raw_pct": 60.3, "calibrated": false,
+                     "method": "colour", "updated_at": "2026-12-04T14:28:22.160+07:00"}},
+  {"tank_id": "tank_b", "name": "Tank B",
+   "foam_coverage": {"status": "ok", "foam_coverage_pct": 63.9, "raw_pct": 63.9, "calibrated": false,
+                     "method": "colour", "updated_at": "2026-12-04T14:28:22.160+07:00"},
+   "overflow": {"status": "ok", "zone_id": "floor", "active": true, "changed_ratio": 0.556}}
+]
+```
+
+A tank without an overflow zone has no `overflow` key (do not show it as "no overflow"). To show "which
+tank overflows, with its foam": find the entry whose `overflow.active` is `true`, or match an `overflow`
+event's `result.tank_id` to `tanks[].tank_id`. A source configured the old way (one `analyzers` block)
+has no `tanks` and works as before; both can be used on one source. `name` falls back to the id.
+
 ## Restricted zones
 
 `GET /zones` returns the effective read-only rule configuration, including defaults applied at startup:
@@ -217,6 +245,7 @@ not configured. Consumers must treat a missing value or a non-`ok` status as unk
         {
           "zone_id": "restricted_a",
           "event_type": "zone_intrusion",
+          "tank_id": null,
           "polygon": [[380, 215], [560, 215], [580, 330], [360, 330]],
           "min_dwell_s": 1.0,
           "lost_timeout_s": 2.0,
@@ -246,7 +275,8 @@ to apply changes. It contains no camera connection credentials.
 `GET /metrics` and `output/metrics.json` (written on exit), one entry per source:
 `uptime_s`, `frames_received`, `frames_processed`, `frames_dropped`, `drop_rate`, `input_fps`,
 `processing_fps`, `infer_ms` and `latency_ms` (each with `p50`, `p95`, `max`), `analyzer_ms`
-(per analyzer, same percentiles), `analyzer_errors` (count per analyzer), `reconnects`,
+(per analyzer, same percentiles), `analyzer_errors` (count per analyzer; tank analyzers are keyed `<tank_id>.<analyzer>`, e.g.
+`tank_b.overflow`), `reconnects`,
 `inference_errors`, `events` (count per type), `clips_written`, `clips_failed`.
 Percentiles cover the last 1000 processed frames.
 

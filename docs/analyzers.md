@@ -142,6 +142,13 @@ Limits: the AI clips have no grey card, so the wall stands in for it. Concrete i
 frame the same way; a real sun patch on the water but not on the card is not covered. Black vs dark grey
 is a threshold on lightness and needs real tank samples (and the operators' names for the colours).
 
+### Several tanks on one camera (`tanks`)
+
+List the tanks under `tanks`; each has an `id`, an optional `name` and its own `analyzers` block (same
+options as above). Every tank gets its own foam %, overflow alarm and water colour; overflow events carry
+`tank_id`, and `/observations` has `tanks: [...]` ([data contract](data-contract.md#several-tanks-on-one-camera)).
+A foreign-object zone can set `tank_id` too. Example in `config.analyzers.example.yaml` (end of file).
+
 ### Analysis rate (`analyze_fps`, `detect_fps`)
 
 The tank state changes over minutes, so the MVP analyses 1-2 frames per second (industry review, 30/11/2026).
