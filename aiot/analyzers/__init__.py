@@ -22,6 +22,13 @@ each tank has its own analyzers, and its measurements and events carry its ``tan
       - id: tank_b
         analyzers: {...}
 
+``overflow`` may also be a list of check zones (a tank that can spill at several places); each needs its
+own ``zone_id``, and the measurement is then a list with one entry per zone::
+
+    overflow:
+      - {zone_id: north_wall, roi: [...]}
+      - {zone_id: drain,      roi: [...]}
+
 Adding a feature = subclass ``Analyzer`` and add it to ``registry()``.
 """
 from __future__ import annotations
@@ -45,11 +52,13 @@ class Analyzer:
     event_type: Optional[str] = None
     tank_id: Optional[str] = None      # set by build_analyzers for analyzers listed under ``tanks``
     tank_name: Optional[str] = None
+    zone_key: Optional[str] = None     # set when the analyzer was configured as a list (several overflow zones)
 
     @property
     def key(self) -> str:
-        """Unique per source: the analyzer name, prefixed with the tank id for tank analyzers."""
-        return self.name if self.tank_id is None else f"{self.tank_id}.{self.name}"
+        """Unique per source: the analyzer name, prefixed with the tank id and suffixed with the zone id."""
+        k = self.name if self.tank_id is None else f"{self.tank_id}.{self.name}"
+        return k if self.zone_key is None else f"{k}.{self.zone_key}"
 
     def process(self, frame: np.ndarray, t: float) -> AnalyzerResult:  # pragma: no cover - interface
         raise NotImplementedError
@@ -66,6 +75,9 @@ def registry() -> dict[str, type[Analyzer]]:
     return {cls.name: cls for cls in (FoamCoverage, Overflow, WaterColour)}
 
 
+LIST_ANALYZERS = {"overflow"}   # analyzers that may be configured as a list of zones
+
+
 def build_analyzers(cfg: Optional[dict], tanks: Optional[list] = None) -> list[Analyzer]:
     """Create the analyzers enabled in a source's ``analyzers`` block and in each entry of ``tanks``."""
     known = registry()
@@ -75,11 +87,26 @@ def build_analyzers(cfg: Optional[dict], tanks: Optional[list] = None) -> list[A
             raise ValueError(f"{where}: analyzers must be a mapping of analyzer name to options")
         out: list[Analyzer] = []
         for name, opts in (block or {}).items():
+            if name not in known:
+                raise ValueError(f"{where}: unknown analyzer {name!r}; known: {sorted(known)}")
+            if isinstance(opts, list):
+                if name not in LIST_ANALYZERS:
+                    raise ValueError(f"{where}: only {sorted(LIST_ANALYZERS)} may be a list, not {name!r}")
+                zones = [dict(o or {}) for o in opts]
+                ids = [z.get("zone_id") for z in zones]
+                if any(not isinstance(z, str) or not z.strip() for z in ids):
+                    raise ValueError(f"{where}: every {name} zone in a list needs a zone_id")
+                if len(set(ids)) != len(ids):
+                    raise ValueError(f"{where}: duplicate {name} zone_id in {ids}")
+                for z in zones:
+                    if z.pop("enabled", True):
+                        a = known[name](**z)
+                        a.zone_key = z["zone_id"]
+                        out.append(a)
+                continue
             opts = dict(opts or {})
             if not opts.pop("enabled", True):
                 continue
-            if name not in known:
-                raise ValueError(f"{where}: unknown analyzer {name!r}; known: {sorted(known)}")
             out.append(known[name](**opts))
         return out
 

@@ -302,13 +302,20 @@ class SourcePipeline:
             except Exception as e:  # noqa: BLE001 - isolate analyzers from each other
                 log.exception("[%s] analyzer %s failed", self.source.source_id, a.key)
                 self.analyzer_errors[a.key] += 1
-                slot[a.name] = {"status": "error", "error": str(e), "updated_at": iso(t)}
+                err = {"status": "error", "error": str(e), "updated_at": iso(t)}
+                if a.zone_key is not None:
+                    slot.setdefault(a.name, []).append({"zone_id": a.zone_key, **err})
+                else:
+                    slot[a.name] = err
                 continue
             self._analyzer_ms[a.key].append((time.time() - t0) * 1000)
             if a.name == "foam_coverage" and res.measurement and res.measurement.get("status") == "ok":
                 foam_masks[a.tank_id] = a.frame_mask(frame.shape)
             if res.measurement is not None:
-                slot[a.name] = res.measurement
+                if a.zone_key is not None:     # configured as a list: one entry per zone, in config order
+                    slot.setdefault(a.name, []).append(res.measurement)
+                else:
+                    slot[a.name] = res.measurement
             for payload in res.events:
                 if a.tank_id is not None:
                     payload = {**payload, "tank_id": a.tank_id}

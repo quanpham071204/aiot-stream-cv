@@ -84,4 +84,6 @@ api:
 #     - id: tank_b
 #       analyzers:
 #         foam_coverage: {roi: [[340, 60], [600, 60], [600, 400], [340, 400]], colors: [white, brown, grey, shadow]}
-#         overflow: {zone_id: floor_b, roi: [[340, 410], [600, 410], [600, 470], [340, 470]]}
+#         overflow:                 # several places it can spill: a list, one zone_id each
+#           - {zone_id: floor_b, roi: [[340, 410], [600, 410], [600, 470], [340, 470]]}
+#           - {zone_id: drain_b, roi: [[610, 300], [630, 300], [630, 400], [610, 400]]}

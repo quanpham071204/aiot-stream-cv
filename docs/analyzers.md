@@ -147,7 +147,9 @@ is a threshold on lightness and needs real tank samples (and the operators' name
 List the tanks under `tanks`; each has an `id`, an optional `name` and its own `analyzers` block (same
 options as above). Every tank gets its own foam %, overflow alarm and water colour; overflow events carry
 `tank_id`, and `/observations` has `tanks: [...]` ([data contract](data-contract.md#several-tanks-on-one-camera)).
-A foreign-object zone can set `tank_id` too. Example in `config.analyzers.example.yaml` (end of file).
+A foreign-object zone can set `tank_id` too. A tank that can spill at several places lists its check
+zones: `overflow: [{zone_id: floor, roi: ...}, {zone_id: drain, roi: ...}]` (each needs its own
+`zone_id`; only `overflow` may be a list). Example in `config.analyzers.example.yaml` (end of file).
 
 ### Analysis rate (`analyze_fps`, `detect_fps`)
 

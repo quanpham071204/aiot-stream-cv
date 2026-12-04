@@ -108,3 +108,59 @@ def test_zone_tank_id_is_in_the_foreign_object_event():
     assert ev and ev[0]["tank_id"] == "tank_b"
     plain = ZoneIntrusionRule("surface", RIGHT, min_dwell_s=0.0, event_type="foreign_object")
     assert "tank_id" not in plain.update([Track(3, "bottle", 0.8, (100, 10, 110, 20))], 0.0)[0]
+
+
+# --- several overflow zones for one tank -------------------------------------------------------------------------
+TWO_ZONES = [{"id": "tank_b", "analyzers": {
+    "foam_coverage": {"roi": RIGHT, "kernel_px": 1, "smooth_alpha": 1.0},
+    "overflow": [
+        {"zone_id": "floor_left", "roi": FLOOR_A, "learn_frames": 1, "confirm_frames": 1},
+        {"zone_id": "floor_right", "roi": FLOOR_B, "learn_frames": 1, "confirm_frames": 1}]}}]
+
+
+def test_overflow_list_gives_one_entry_and_event_per_zone():
+    a = build_analyzers(None, TWO_ZONES)
+    assert [x.key for x in a] == ["tank_b.foam_coverage", "tank_b.overflow.floor_left", "tank_b.overflow.floor_right"]
+    p = pipeline(a)
+    p._run_analyzers(scene(), 0.0)
+    meas, events, _ = p._run_analyzers(scene(spill_b=True), 1.0)
+    zones = meas["tanks"][0]["overflow"]
+    assert [(z["zone_id"], z["active"]) for z in zones] == [("floor_left", False), ("floor_right", True)]
+    assert [(e, d["tank_id"], d["zone_id"]) for e, d in events] == [("overflow", "tank_b", "floor_right")]
+
+
+def test_overflow_list_works_without_tanks_and_single_zone_stays_an_object():
+    p = pipeline(build_analyzers({"overflow": TWO_ZONES[0]["analyzers"]["overflow"]}))
+    meas, _, _ = p._run_analyzers(scene(), 0.0)
+    assert [z["zone_id"] for z in meas["overflow"]] == ["floor_left", "floor_right"]
+    single = pipeline(build_analyzers(None, TANKS))
+    meas, _, _ = single._run_analyzers(scene(), 0.0)
+    assert isinstance(meas["tanks"][1]["overflow"], dict)
+
+
+@pytest.mark.parametrize("overflow, match", [
+    ([{"roi": FLOOR_A}], "zone_id"),
+    ([{"zone_id": "z", "roi": FLOOR_A}, {"zone_id": "z", "roi": FLOOR_B}], "duplicate"),
+])
+def test_bad_overflow_list_is_rejected(overflow, match):
+    with pytest.raises(ValueError, match=match):
+        build_analyzers({"overflow": overflow})
+
+
+def test_only_overflow_may_be_a_list():
+    with pytest.raises(ValueError, match="may be a list"):
+        build_analyzers({"foam_coverage": [{"roi": LEFT}]})
+
+
+def test_failing_zone_reports_error_in_its_list_entry():
+    a = build_analyzers({"overflow": TWO_ZONES[0]["analyzers"]["overflow"]})
+
+    def boom(f, t):
+        raise RuntimeError("bad roi")
+    a[0].process = boom
+    p = pipeline(a)
+    meas, _, _ = p._run_analyzers(scene(), 0.0)
+    assert meas["overflow"][0] == {"zone_id": "floor_left", "status": "error", "error": "bad roi",
+                                   "updated_at": meas["overflow"][0]["updated_at"]}
+    assert meas["overflow"][1]["zone_id"] == "floor_right"
+    assert p.analyzer_errors["overflow.floor_left"] == 1

@@ -226,7 +226,20 @@ in config order, with the same per-analyzer objects as above (also present as `a
 ]
 ```
 
-A tank without an overflow zone has no `overflow` key (do not show it as "no overflow"). To show "which
+A tank that can spill at several places configures `overflow` as a list of zones. Its `overflow` is then
+a list too, one entry per zone in config order (the same applies to a source-level `analyzers.overflow`):
+
+```json
+"overflow": [
+  {"status": "ok", "zone_id": "floor", "active": true, "changed_ratio": 0.375},
+  {"status": "ok", "zone_id": "back_wall", "active": false, "changed_ratio": 0.0}
+]
+```
+
+The tank is overflowing when any entry is `active`; each zone raises its own `overflow` events (with
+`zone_id` and `tank_id`). With one zone configured as an object, `overflow` stays an object, so consumers
+should accept both (`Array.isArray`). A tank without an overflow zone has no `overflow` key (do not show it
+as "no overflow"). To show "which
 tank overflows, with its foam": find the entry whose `overflow.active` is `true`, or match an `overflow`
 event's `result.tank_id` to `tanks[].tank_id`. A source configured the old way (one `analyzers` block)
 has no `tanks` and works as before; both can be used on one source. `name` falls back to the id.
@@ -276,7 +289,7 @@ to apply changes. It contains no camera connection credentials.
 `uptime_s`, `frames_received`, `frames_processed`, `frames_dropped`, `drop_rate`, `input_fps`,
 `processing_fps`, `infer_ms` and `latency_ms` (each with `p50`, `p95`, `max`), `analyzer_ms`
 (per analyzer, same percentiles), `analyzer_errors` (count per analyzer; tank analyzers are keyed `<tank_id>.<analyzer>`, e.g.
-`tank_b.overflow`), `reconnects`,
+`tank_b.overflow`, and zones of an overflow list `<...>.overflow.<zone_id>`, e.g. `tank_b.overflow.floor`), `reconnects`,
 `inference_errors`, `events` (count per type), `clips_written`, `clips_failed`.
 Percentiles cover the last 1000 processed frames.
 

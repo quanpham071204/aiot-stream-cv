@@ -258,9 +258,9 @@ configuration order, with its foam percentage and overflow state), and \texttt{o
 \texttt{tank\_id}. The dashboard can thus list every tank and, when an alarm arrives, show the foam and
 overflow state of the tank concerned. The water-colour analyzer of a tank removes only that tank's foam;
 the foam filter of the zones uses the foam of all tanks. A source configured the old way (one
-\texttt{analyzers} block) keeps its old output, and both forms can be mixed on one source. Each tank
-has at most one overflow check zone; a tank that can spill at two separate places needs one zone covering
-both, or the two places declared as two entries.
+\texttt{analyzers} block) keeps its old output, and both forms can be mixed on one source. A tank that
+can spill at several places lists several overflow check zones, each with its own \texttt{zone\_id}; its
+overflow state is then a list with one entry per zone, and each zone raises its own events.
 
 \subsection{Sparse analysis}
 \label{sec:cv-rate}
@@ -564,7 +564,9 @@ the test: tank A (left half) with foam coverage only, tank B (right half) with f
 floor check zone; analyzers at 2\,fps. \texttt{/observations} reported both tanks separately (A 56--60\,\%,
 B 63--74\,\% foam over the run), B's overflow became active when the water reached the floor, and exactly
 one \texttt{overflow} event was stored, with \texttt{tank\_id}~\texttt{tank\_b}. The two foam analyzers
-took 11--14\,ms per analysed frame each (median). This checks the bookkeeping, not accuracy: no footage of
+took 11--14\,ms per analysed frame each (median). In a second run tank B had two check zones, the floor and a patch of the back wall: only the floor
+zone became active and raised the one event (\texttt{zone\_id}~\texttt{floor}), while the wall zone stayed
+quiet. This checks the bookkeeping, not accuracy: no footage of
 two real tanks in one view was available.
 
 \subsection{Analysis rate and run time}
@@ -615,8 +617,9 @@ test clips with the object model took about 490\,s with every frame analysed and
 
 \section{Software quality}
 
-The subsystem has 284 automated tests (\texttt{pytest}; 281 run by default), including tests of the
-multi-tank configuration (tags, per-tank errors, invalid configurations), end-to-end tests
+The subsystem has 290 automated tests (\texttt{pytest}; 287 run by default), including tests of the
+multi-tank configuration and of several overflow zones per tank (tags, per-zone errors, invalid
+configurations), end-to-end tests
 of the pipeline with synthetic video, synthetic foam surfaces for the refinement (yellow foam with 50--90\,\%
 shadow must stay above 90\,\% coverage; flat brown water with cream veins must be rejected), tests of the test-set tools and of the evaluation script on a generated clip; the 3 tests
 on the real clips are opt-in because they take about a minute. Earlier, three rounds of cross-tests were
