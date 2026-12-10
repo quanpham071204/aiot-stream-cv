@@ -20,12 +20,13 @@
     ]
   },
   "cost_ms": {
-    "stabilise_estimate": 24.7,
-    "stabilise_warp_only": 6.0,
-    "foam_coverage": 2.0,
-    "water_colour": 4.6,
-    "overflow": 7.0,
-    "yolo_bytetrack": 21.3
+    "stabilise_estimate": 22.7,
+    "stabilise_warp_only": 5.6,
+    "foam_coverage": 9.1,
+    "water_colour": 4.0,
+    "overflow": 6.2,
+    "yolo_bytetrack": 23.7,
+    "yolo_bytetrack_cpu": 34.0
   },
   "device": "NVIDIA GeForce RTX 3060 Laptop GPU"
 }

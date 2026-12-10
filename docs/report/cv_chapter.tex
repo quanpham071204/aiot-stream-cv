@@ -34,6 +34,119 @@ Since 29/11/2026 the team tests and demonstrates on recorded video instead of a 
 of a real tank was available at the time of writing; Section~\ref{sec:cv-data} describes the data that
 was used instead and what this means for the results.
 
+Table~\ref{tab:cv-req} restates these needs as functional (FR) and non-functional (NFR) requirements,
+each with the place in this chapter where it is checked. User accounts, alert handling and the
+dashboard belong to the backend and web parts of the report and are not repeated here.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Requirements of the CV subsystem and where they are verified.}
+\label{tab:cv-req}
+\begin{tabular}{@{}l p{8.2cm} p{3.6cm}@{}}
+\toprule
+ID & Requirement & Verified in \\
+\midrule
+FR1 & Report the foam coverage of each tank surface as a percentage, continuously. &
+  Sec.~\ref{sec:cv-res-foam}, \ref{sec:cv-res-photos} \\
+FR2 & Raise one \texttt{overflow} event per spill, with a snapshot and a short video clip. &
+  Sec.~\ref{sec:cv-res-overflow} \\
+FR3 & Raise one \texttt{foreign\_object} event per object floating in the tank zone. &
+  Sec.~\ref{sec:cv-res-objects} \\
+FR4 & Report the water colour (name and CIELAB value), stable under a change of light. &
+  Sec.~\ref{sec:cv-res-colour} \\
+FR5 & Monitor several tanks, and several spill zones per tank, from one camera. &
+  Sec.~\ref{sec:cv-res-tanks} \\
+FR6 & Serve measurements, events, evidence and health over HTTP for the backend
+  (\texttt{/observations}, \texttt{/events/history}, \texttt{/zones}, \texttt{/health},
+  \texttt{/snapshot}, \texttt{/evidence}). & data contract, tests \\
+\midrule
+NFR1 & Analyse 1--2 frames per second per source; 4 sources on one laptop with under
+  20\,\% of frames dropped. & Sec.~\ref{sec:cv-res-rate} \\
+NFR2 & Keep the regions on the water when the camera drifts or shakes. & Sec.~\ref{sec:cv-stab} \\
+NFR3 & A failing analyzer or a lost source must not stop the others; the failure is reported in the
+  measurement. & Sec.~\ref{sec:cv-quality} \\
+NFR4 & Results are reproducible: a fixed test set split by source, every number produced by a
+  script in the repository. & Sec.~\ref{sec:cv-data} \\
+NFR5 & Run on a machine without a GPU (the container uses the CPU by default). &
+  Table~\ref{tab:cv-cost}, CPU row \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Background}
+\label{sec:cv-background}
+
+This section summarises the image processing and learning methods that the subsystem builds on. The
+methods themselves are standard; Section~\ref{sec:cv-methods} explains how they are combined and tuned
+for a wastewater tank.
+
+\subsection{Colour spaces}
+A camera gives red, green and blue values (RGB), which mix colour and brightness. Two other spaces are
+used. \textbf{HSV} separates hue $H$, saturation $S$ and value (brightness) $V$; a colour range such as
+``white, low saturation, bright'' becomes a box in HSV, which makes it convenient for colour rules.
+\textbf{CIELAB} ($L^*, a^*, b^*$) is designed so that equal distances correspond roughly to equal
+perceived colour differences~\cite{fairchild}: $L^*$ is lightness, $a^*$ runs from green to red and
+$b^*$ from blue to yellow. The colour difference used in this chapter is the Euclidean distance
+\begin{equation}
+  \Delta E_{76} = \sqrt{(\Delta L^*)^2 + (\Delta a^*)^2 + (\Delta b^*)^2},
+\end{equation}
+for which a value of about 2.3 is just noticeable~\cite{fairchild}.
+
+\subsection{Thresholding}
+Segmenting a grey image into two classes needs a threshold. Otsu's method~\cite{otsu} chooses the
+threshold $t$ that maximises the between-class variance of the histogram,
+\begin{equation}
+  \sigma_B^2(t) = w_0(t)\,w_1(t)\,\bigl(\mu_0(t) - \mu_1(t)\bigr)^2,
+\end{equation}
+where $w_0, w_1$ are the shares of pixels below and above $t$ and $\mu_0, \mu_1$ their means. The ratio
+$\eta = \sigma_B^2/\sigma^2 \in [0,1]$ to the total variance measures how well the two classes are
+separated; a value near 1 means a clearly two-peaked histogram.
+
+\subsection{Mathematical morphology}
+Morphological operators process a mask or a grey image with a small shape $b$, the structuring
+element~\cite{soille}. Erosion $f \ominus b$ takes the minimum over the shape and dilation $f \oplus b$ the
+maximum. An \emph{opening} $f \circ b = (f \ominus b) \oplus b$ removes bright details smaller than $b$, and a
+\emph{closing} removes dark details. The \emph{white top-hat}
+\begin{equation}
+  T_b(f) = f - (f \circ b)
+\end{equation}
+keeps exactly those bright details that are narrower than $b$, independently of the background
+brightness; it is a classical detector of thin bright lines, such as veins of foam on darker water.
+
+\subsection{Change detection against a reference}
+When the camera is fixed, a change in the scene can be found by comparing each frame with a model of the
+empty scene. General-purpose background subtraction, such as the adaptive Gaussian mixture of
+Zivkovic~\cite{zivkovic}, keeps updating that model so that anything that stays still long enough becomes
+background. For a tank this is a drawback: foam that builds up slowly, or a spill that creeps across the
+floor, would be absorbed. The subsystem therefore uses a fixed reference learnt at start-up and updates
+it only on pixels that have not changed (Sections~\ref{sec:cv-foam} and~\ref{sec:cv-overflow}).
+
+\subsection{Image registration}
+To keep regions aligned with a moving camera, two frames are registered with sparse features. ORB
+\cite{orb} detects corner points and describes each with a 256-bit binary string that is fast to
+compare. Matches between two frames contain outliers (repeated texture, moving water), so the transform
+is fitted with RANSAC~\cite{ransac}: it repeatedly fits the model to a random minimal set of matches and
+keeps the model supported by most matches. A similarity transform (shift, rotation, uniform scale) needs
+only two matches and is enough for a camera that pans, tilts slightly or zooms.
+
+\subsection{Object detection and tracking}
+YOLO detectors predict boxes and classes in a single pass over the image; YOLOv8~\cite{yolov8} is a
+recent version whose smallest variant (``n'') runs in real time on a CPU at 640\,px. A detector works on
+single frames, so a tracker links the boxes over time to give each object one identity, which is needed
+to raise one event per object rather than one per frame. ByteTrack~\cite{bytetrack} associates boxes by
+overlap with Kalman-predicted tracks and, unlike earlier trackers, also uses low-confidence boxes in a
+second matching round, which keeps tracks of partly hidden objects alive.
+
+\subsection{Choice of methods}
+Learned segmentation networks such as U-Net~\cite{unet} would be the usual choice for foam masks, but they
+need many labelled images of the target scene. For this project there were no images of a real tank,
+29 photos of tanks from the advisor and 7 hand-labelled video frames (Section~\ref{sec:cv-data}); this is
+enough to evaluate a method but not to train one. The subsystem therefore uses the classical operators
+above, whose few parameters can be set per tank in the configuration file and whose behaviour can be
+explained to an operator. A learned model is used only where public training data exists: floating
+objects (Section~\ref{sec:cv-objects}).
+
 \section{Architecture}
 \label{sec:cv-arch}
 
@@ -107,7 +220,7 @@ analysis. Matching always against the first frame means that errors do not accum
 features match, the last good transform is kept and the frame is counted in \texttt{lost\_frames}.
 
 Between two analysed frames the last transform is reused without a new estimate
-(\texttt{Stabilizer.warp}): estimating costs 25\,ms per frame, warping 6\,ms
+(\texttt{Stabilizer.warp}): estimating costs 23\,ms per frame, warping 6\,ms
 (Table~\ref{tab:cv-cost}).
 
 \subsection{Foam coverage}
@@ -195,7 +308,7 @@ objects such as an outlet pipe are cut out of the zone polygon.
 \paragraph{Water pixels.} Inside the water polygon the foam pixels of the same frame are removed. Of the
 remaining pixels, the darkest 40\,\% by lightness are kept and the darkest 3\,\% dropped: glare and sky
 reflections are always brighter than the water under them, and the darkest pixels are deep shadow or
-sensor noise. Every fourth pixel in each direction is enough (1/16 of the pixels, 4.6\,ms per frame,
+sensor noise. Every fourth pixel in each direction is enough (1/16 of the pixels, 4\,ms per frame,
 same colour within $\Delta E < 1$ in the unit test).
 
 \paragraph{Lighting.} A region that is neutral grey in reality (\texttt{white\_ref}, ideally an 18\,\%
@@ -335,6 +448,7 @@ CIELAB) when the light changes. \texttt{scripts/eval\_testset.py} and
 \label{sec:cv-results}
 
 \subsection{Foam coverage}
+\label{sec:cv-res-foam}
 
 \begin{table}[H]
 \centering
@@ -490,6 +604,7 @@ panned by 219\,px at this time and the stabiliser has warped the frame back.}
 \end{figure}
 
 \subsection{Overflow}
+\label{sec:cv-res-overflow}
 
 On the dev clips the two spills were detected once each (clip 1 at 3.96\,s, clip 3 at 4.71\,s, both
 within about 0.5\,s of the moment the liquid reaches the check zone, judged by eye), and the two dev
@@ -498,6 +613,7 @@ on them, so overflow has no test-set result yet; it needs real footage of a spil
 evidence images.
 
 \subsection{Foreign objects}
+\label{sec:cv-res-objects}
 
 On dev clip 4, where about 10 objects fall from a pipe, the river model at confidence 0.20 found 3 of
 them (bottle with green label, black bag, blue glove) and raised no false event; the bag was reported
@@ -518,6 +634,7 @@ overflow on the wall top (clip 1) and on the floor (clip 3), foreign objects on 
 \end{figure}
 
 \subsection{Water colour}
+\label{sec:cv-res-colour}
 
 \begin{table}[H]
 \centering
@@ -558,6 +675,7 @@ Right: with a patch of the back wall as white reference, the colour stays the sa
 \end{figure}
 
 \subsection{Several tanks}
+\label{sec:cv-res-tanks}
 
 The service was run on dev clip 3 (overflow to the floor) with the tank surface split into two tanks for
 the test: tank A (left half) with foam coverage only, tank B (right half) with foam coverage and the
@@ -581,10 +699,12 @@ spill (\texttt{docs/report/measure\_dev.py}).}
 \label{fig:cv-rate}
 \end{figure}
 
-These rate measurements were made on 30/11, before the surface refinement and the hand masks.
-With the per-frame smoothing weight the foam MAE grew from 5.2 (every frame) to 6.1 (2\,fps) and 7.0
-(1\,fps); with the time-based weight it stayed at 5.2 at all three rates (Figure~\ref{fig:cv-rate}). The
-overflow alarm comes 0.9--1.2\,s later at 2\,fps and 2.4--2.7\,s later at 1\,fps, because the 3
+The figure was made on 30/11, before the surface refinement and the hand masks: with the per-frame
+smoothing weight the foam MAE grew from 5.2 (every frame) to 6.1 (2\,fps) and 7.0 (1\,fps), while with the
+time-based weight it stayed at 5.2 at all three rates. Repeated on 10/12 with the current analyzer (surface
+refinement on, hand masks at 6.5\,s), the time-based weight again keeps the error flat: 5.6 (every frame),
+5.6 (2\,fps) and 5.5 (1\,fps). The
+overflow alarm (same times on 10/12) comes 0.9--1.2\,s later at 2\,fps and 2.4--2.7\,s later at 1\,fps, because the 3
 confirmation frames span more time; for a tank whose state changes over minutes this delay is
 acceptable. The detector, however, must not be slowed down: at 2\,fps it found no object on clip 4,
 because tracks of drifting objects did not survive the 0.5\,s gaps long enough to satisfy the 1\,s dwell
@@ -592,30 +712,36 @@ time.
 
 \begin{table}[H]
 \centering
-\caption{Median time per frame of each stage on one source (clip 4, $1280\times720$, laptop with
-an NVIDIA RTX 3060 Laptop GPU, \texttt{docs/report/measure\_dev.py}).}
+\caption{Median time per frame of each stage on one source (clip 4, $1280\times720$, laptop on mains
+power with an NVIDIA RTX 3060 Laptop GPU, \texttt{docs/report/measure\_dev.py}, 10/12/2026).}
 \label{tab:cv-cost}
 \begin{tabular}{lr}
 \toprule
 Stage & ms / frame \\
 \midrule
-Stabiliser, estimate (ORB, 4\,000 features) & 24.7 \\
-Stabiliser, warp with the last transform & 6.0 \\
-Foam coverage & 2.0 \\
-Water colour (1/16 of the pixels) & 4.6 \\
-Overflow & 7.0 \\
-YOLOv8n + ByteTrack (GPU) & 21.3 \\
+Stabiliser, estimate (ORB, 4\,000 features) & 22.7 \\
+Stabiliser, warp with the last transform & 5.6 \\
+Foam coverage (with surface refinement) & 9.1 \\
+Water colour (1/16 of the pixels) & 4.0 \\
+Overflow & 6.2 \\
+YOLOv8n + ByteTrack, GPU & 23.7 \\
+YOLOv8n + ByteTrack, CPU (container default) & 34.0 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Running the 4 dev clips at once on the same laptop, every frame analysed, 50--93\,\% of the frames were
-dropped. With the analyzers and the stabiliser estimate at 2\,fps, 9--39\,\% were dropped, both overflows
-were still detected and clip 4 raised 3 object events. On one clip the stabiliser needed 131\,ms per
+The surface refinement made foam coverage about 4.5 times slower (2.0\,ms per frame on 30/11, 9.1\,ms
+now), still small next to the stabiliser and the detector. Running the 4 dev clips at once on the same
+laptop for 20\,s (\texttt{config.demo.gemini.yaml}, 10/12), every frame analysed, 52--75\,\% of the frames
+were dropped and each source was processed at only 5--11 frames per second. With the analyzers and the
+stabiliser estimate at 2\,fps, 9--16\,\% were dropped (31--42 frames per second processed), both overflows
+were still detected and clip 4 raised 3 object events (2 with every frame analysed). On one clip the stabiliser needed 131\,ms per
 estimate with 4\,000 features; 1\,500 features gave the same track (2\,px) in 41\,ms. Evaluating the 8
-test clips with the object model took about 490\,s with every frame analysed and about 70\,s at 2\,fps.
+test clips with the object model took about 490\,s with every frame analysed and about 70\,s at 2\,fps
+(30/11).
 
 \section{Software quality}
+\label{sec:cv-quality}
 
 The subsystem has 290 automated tests (\texttt{pytest}; 287 run by default), including tests of the
 multi-tank configuration and of several overflow zones per tank (tags, per-zone errors, invalid

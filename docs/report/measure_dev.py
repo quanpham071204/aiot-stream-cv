@@ -4,7 +4,8 @@
 
 1. Overflow on the dev clips with a spill (1 and 3), every frame vs analyze_fps 2 / 1: event time.
 2. Cost per frame of each stage on one source (no other load): stabiliser estimate, stabiliser warp only,
-   foam_coverage, water_colour, overflow, YOLO (rac-noi_n640, CPU or GPU as available).
+   foam_coverage, water_colour, overflow, YOLO (rac-noi_n640, CPU or GPU as available), and the same
+   YOLO forced onto the CPU (the container default, device: cpu).
 """
 import json
 import sys
@@ -71,6 +72,19 @@ for i in range(120):
     t = time.perf_counter()
     trk.update(g)
     cost["yolo_bytetrack"].append(time.perf_counter() - t)
+cap.release()
+trk_cpu = Tracker(str(ROOT / "models/rac-noi/rac-noi_n640.pt"), None, 0.2, 640, "cpu")
+cap = cv2.VideoCapture(str(ROOT / s["uri"]))
+cost["yolo_bytetrack_cpu"] = []
+for _ in range(50):
+    ok, f = cap.read()
+    if not ok:
+        break
+    g = st.warp(f)
+    t = time.perf_counter()
+    trk_cpu.update(g)
+    cost["yolo_bytetrack_cpu"].append(time.perf_counter() - t)
+cap.release()
 out["cost_ms"] = {k: round(1000 * float(np.median(v[10:])), 1) for k, v in cost.items()}
 import torch  # noqa: E402
 
