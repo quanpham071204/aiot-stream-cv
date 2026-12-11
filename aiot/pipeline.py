@@ -164,12 +164,15 @@ class SourcePipeline:
             t = pkt.measured_at
             analyse = self._due(t, self.analyze_fps, self._last_analysed_at, self.frames_analysed)
             detect = self._due(t, self.detect_fps, self._last_detected_at, self.frames_detected)
-            frame = pkt.frame
+            frame, valid = pkt.frame, None
             if self.stabilizer is not None:
                 try:
                     # camera drift is slow: estimate at the analysis rate, reuse the transform in between
                     frame = self.stabilizer.apply(pkt.frame) if analyse else self.stabilizer.warp(pkt.frame)
+                    if analyse:   # the warp's black border is not scene: analyzers leave it out
+                        valid = self.stabilizer.valid_mask(frame.shape)
                 except Exception:  # noqa: BLE001 - a stabiliser fault must not stop detection
+                    frame, valid = pkt.frame, None
                     log.exception("[%s] stabilisation failed, using the raw frame", sid)
             if not (analyse or detect):
                 self._show_only(frame, pkt)
@@ -191,7 +194,7 @@ class SourcePipeline:
             # analyzers first: a zone with foam_max needs this frame's foam mask
             measurements, analyzer_events, drawn = self._last_measurements, [], self._last_drawn
             if analyse:
-                measurements, analyzer_events, drawn = self._run_analyzers(frame, t)
+                measurements, analyzer_events, drawn = self._run_analyzers(frame, t, valid=valid)
                 self._last_analysed_at = t
                 self.frames_analysed += 1
             fired = []
@@ -280,10 +283,12 @@ class SourcePipeline:
                     out = m if out is None else np.maximum(out, m)
         return out
 
-    def _run_analyzers(self, frame: np.ndarray, t: float, annotated: Optional[np.ndarray] = None):
+    def _run_analyzers(self, frame: np.ndarray, t: float, annotated: Optional[np.ndarray] = None,
+                       valid: Optional[np.ndarray] = None):
         """Run every enabled analyzer; a failing one reports status=error (never a fake 0%).
         Returns measurements, events and the analyzers that succeeded (to draw later); with
-        ``annotated`` they are drawn onto it at once."""
+        ``annotated`` they are drawn onto it at once. ``valid`` (bool, frame size) marks the pixels that
+        come from the camera image, None = all (no stabilisation border)."""
         measurements: dict = {}
         tanks: dict[str, dict] = {}            # tank_id -> {"tank_id", "name", analyzer name -> measurement}
         events: list[tuple[str, dict]] = []
@@ -298,6 +303,8 @@ class SourcePipeline:
             try:
                 if hasattr(a, "foam_mask"):            # water_colour: leave this tank's foam out of the water
                     a.foam_mask = foam_masks.get(a.tank_id)
+                if hasattr(a, "valid_mask"):           # foam / water colour: leave the warp border out
+                    a.valid_mask = valid
                 res = a.process(frame, t)
             except Exception as e:  # noqa: BLE001 - isolate analyzers from each other
                 log.exception("[%s] analyzer %s failed", self.source.source_id, a.key)

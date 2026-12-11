@@ -1,8 +1,9 @@
 """Water colour: the colour of the water body, made comparable across lighting.
 
-1. Water pixels: inside ``polygon`` (minus ``exclude`` boxes and, when the source also runs foam_coverage,
-   minus this frame's foam mask), keep the darkest ``keep_darkest`` share by lightness. Glare and sky
-   reflections are brighter than the water under them, so they fall out too; the darkest few %
+1. Water pixels: inside ``polygon`` (minus ``exclude`` boxes, the black border a stabilised frame gets when the
+   camera moved, and, when the source also runs foam_coverage, minus this frame's foam mask), keep the darkest
+   ``keep_darkest`` share by lightness. Glare and sky reflections are brighter than the water under them, so
+   they fall out too; the darkest few %
    (``drop_darkest``: deep shadow, sensor noise) are dropped.
 2. Lighting: ``white_ref`` is a region that is neutral grey in reality, e.g. an 18 % grey card screwed to the
    tank wall (best; ``ref_L: 50``) or a patch of bare concrete (only roughly neutral: its own tint is removed
@@ -109,6 +110,7 @@ class WaterColour(Analyzer):
         self.sample_step = int(sample_step)  # use every n-th pixel in x and y (n=4: 1/16 of them, ~10x faster)
         self._masks: Optional[tuple] = None
         self.foam_mask: Optional[np.ndarray] = None    # set by the pipeline from foam_coverage (frame size)
+        self.valid_mask: Optional[np.ndarray] = None   # set by the pipeline: False on the stabiliser's black border
         self.lab: Optional[np.ndarray] = None          # smoothed Lab
         self.colour: Optional[str] = None              # named smoothed colour
         self.gains: Optional[np.ndarray] = None
@@ -148,6 +150,8 @@ class WaterColour(Analyzer):
         water, _ = self.masks(frame.shape)
         if self.foam_mask is not None and self.foam_mask.shape == water.shape:
             water = water & ~self.foam_mask
+        if self.valid_mask is not None and self.valid_mask.shape == water.shape:
+            water = water & self.valid_mask
         gains = self.balance_gains(frame)
         k = self.sample_step
         if k > 1:

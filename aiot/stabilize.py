@@ -96,6 +96,21 @@ class Stabilizer:
             return frame
         return cv2.warpPerspective(frame, np.linalg.inv(self.h), frame.shape[1::-1])
 
+    VALID_ERODE = np.ones((5, 5), np.uint8)   # edge pixels are blended with the black border by the warp
+
+    def valid_mask(self, shape: tuple) -> Optional[np.ndarray]:
+        """Pixels of the warped frame that come from inside the camera image (bool, ``shape[:2]``).
+
+        Warping shifts the picture, so a black border appears where the camera saw nothing; analyzers must leave
+        it out (it is not water). None when the last apply()/warp() returned the frame unchanged (no border).
+        """
+        if self._shape != tuple(shape[:2]) or np.allclose(self.h, np.eye(3)):
+            return None
+        h, w = shape[:2]
+        m = cv2.warpPerspective(np.full((h, w), 255, np.uint8), np.linalg.inv(self.h), (w, h),
+                                flags=cv2.INTER_NEAREST)
+        return cv2.erode(m, self.VALID_ERODE) > 0
+
     @property
     def shift_px(self) -> float:
         return float(np.hypot(self.h[0, 2], self.h[1, 2]))

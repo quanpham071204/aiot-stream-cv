@@ -137,6 +137,10 @@ class FoamCoverage(Analyzer):
         self.last_mask: Optional[np.ndarray] = None
         # calibration source: None (off), "first_frames", or a clean-tank image (applied at once)
         self._cal_samples: list[float] = []
+        self._cal_valid: list[Optional[np.ndarray]] = []   # stabiliser border of each calibration frame
+        self._ref_known: Optional[np.ndarray] = None       # reference method: pixels seen during calibration
+        # set by the pipeline for each frame: False on the black border a stabilised frame gets (None = no border)
+        self.valid_mask: Optional[np.ndarray] = None
         self._cal_mode: Optional[str] = None
         self._cal_shape: Optional[tuple] = None
         if calibrate is not None:
@@ -176,6 +180,10 @@ class FoamCoverage(Analyzer):
         lo, hi = PRESETS["white"]
         water = cv2.inRange(hsv, np.array(lo, np.uint8), np.array(hi, np.uint8)) == 0
         v = hsv[:, :, 2]
+        seen = self._valid_surface(frame.shape)
+        if seen is not None and seen.any():   # the stabiliser's black border is not dark water
+            water &= seen
+            v = np.where(seen, v, np.median(v[seen])).astype(v.dtype)
         # almost all white: no water to measure, the darkest part is the best guess
         return float(np.median(v[water])) if water.mean() >= 0.1 else float(np.percentile(v, 5))
 
@@ -191,8 +199,9 @@ class FoamCoverage(Analyzer):
         hsv = cv2.cvtColor(self.surface(clean_frame), cv2.COLOR_BGR2HSV).astype(np.int16)
         self.ref_v, self.ref_s = hsv[:, :, 2], hsv[:, :, 1]
         self._cal_shape = clean_frame.shape
+        self._ref_known = None
         if self._cal_mode == "first_frames":
-            self._cal_mode, self._cal_samples = None, []
+            self._cal_mode, self._cal_samples, self._cal_valid = None, [], []
         return self.water_v
 
     def region(self, shape: tuple) -> Optional[np.ndarray]:
@@ -219,6 +228,22 @@ class FoamCoverage(Analyzer):
                 raise ValueError("foam_coverage.polygon / exclude leave no pixel of the ROI to measure")
             self._region_cache = ((h, w), r > 0)
         return self._region_cache[1]
+
+    def _valid_surface(self, shape: tuple) -> Optional[np.ndarray]:
+        """``valid_mask`` warped like the surface (bool), or None when the whole frame is camera image."""
+        v = self.valid_mask
+        if v is None or v.shape != tuple(shape[:2]):
+            return None
+        return self.surface(v.astype(np.uint8) * 255) >= 250   # edge cells blended with the border: left out
+
+    def _area(self, shape: tuple) -> Optional[np.ndarray]:
+        """Measured pixels of the warped surface: ``region`` minus the stabiliser border minus, for the reference
+        method, pixels that were border in every calibration frame (no reference). None = all pixels."""
+        r = self.region(shape)
+        for extra in (self._valid_surface(shape), self._ref_known):
+            if extra is not None:
+                r = extra if r is None else (r & extra)
+        return r
 
     REF_OPEN = np.ones((3, 3), np.uint8)    # tuned together with the ref_* thresholds on the test clips
     REF_CLOSE = np.ones((5, 5), np.uint8)
@@ -405,7 +430,7 @@ class FoamCoverage(Analyzer):
 
     def _refine_surface(self, mask: np.ndarray, surface: np.ndarray,
                         hsv: np.ndarray, shape: tuple) -> np.ndarray:
-        region = self.region(shape)
+        region = self._area(shape)
         valid = np.ones(mask.shape, bool) if region is None else region
         lab = cv2.cvtColor(surface, cv2.COLOR_BGR2LAB)
         light = lab[:, :, 0]
@@ -504,8 +529,10 @@ class FoamCoverage(Analyzer):
 
     def coverage(self, frame: np.ndarray) -> float:
         """Instant (unsmoothed) coverage in percent (of ``polygon`` minus ``exclude`` when set)."""
+        r = self._area(frame.shape)
+        if r is not None and not r.any():
+            raise ValueError("foam_coverage: no measurable pixel left (camera moved off the tank surface?)")
         m = self.mask(frame)
-        r = self.region(frame.shape)
         if r is None:
             self.last_mask = m
             return float(np.count_nonzero(m)) * 100.0 / m.size
@@ -519,6 +546,7 @@ class FoamCoverage(Analyzer):
         if self._cal_mode == "first_frames":
             if self.method == "reference":
                 self._cal_samples.append(cv2.cvtColor(self.surface(frame), cv2.COLOR_BGR2HSV))
+                self._cal_valid.append(self._valid_surface(frame.shape))
             else:
                 self._cal_samples.append(self._water_level(frame))
             if len(self._cal_samples) < self.calibrate_frames:
@@ -528,9 +556,13 @@ class FoamCoverage(Analyzer):
             if self.method == "reference":   # brightest each pixel got while clean: ripples, glints, sky
                 stack = np.stack(self._cal_samples).astype(np.int16)
                 self.ref_v, self.ref_s = stack[..., 2].max(axis=0), stack[..., 1].max(axis=0)
+                # the border is black, so the max already ignores it; a pixel that was border in every
+                # calibration frame has no reference and is left out of the measurement
+                if all(v is not None for v in self._cal_valid):
+                    self._ref_known = np.logical_or.reduce(self._cal_valid)
             else:
                 self.water_v = float(np.median(self._cal_samples))
-            self._cal_mode, self._cal_samples = None, []
+            self._cal_mode, self._cal_samples, self._cal_valid = None, [], []
         raw = self.coverage(frame)
         a = self.smooth_alpha
         if self.smooth_tau_s is not None and self._last_t is not None:
