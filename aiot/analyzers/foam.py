@@ -259,7 +259,7 @@ class FoamCoverage(Analyzer):
                 r = extra if r is None else (r & extra)
         return r
 
-    REF_OPEN = np.ones((3, 3), np.uint8)    # tuned together with the ref_* thresholds on the test clips
+    REF_OPEN = np.ones((3, 3), np.uint8)    # tuned together with the ref_* thresholds on dev clips 1-4
     REF_CLOSE = np.ones((5, 5), np.uint8)
 
     def _reference_mask(self, hsv: np.ndarray) -> np.ndarray:

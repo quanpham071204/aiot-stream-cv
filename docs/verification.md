@@ -78,7 +78,14 @@ Read `drop_rate` per source. Compute the median and maximum for each source acro
 python docs/report/measure_service.py
 python docs/report/measure_tanks.py
 python docs/report/measure_foam_filter.py
+python docs/report/measure_load.py
+python docs/report/measure_rate_effects.py
+python docs/report/measure_robustness.py
 python docs/report/make_step_figures.py
 ```
 
 `measure_service.py` runs the complete service on the four development clips, five times at every frame and five times at 2 fps, and writes drops, delays, events and processor load to `docs/report/logs/service_runs.json`; the results depend on the hardware and on what else is running. `measure_tanks.py` divides clip 3 into two tanks (`two_tanks.json`). `measure_foam_filter.py` counts the object events of all twelve clips with and without the foam filter on the same detections (`foam_filter.json`). `make_step_figures.py` draws the figures of each pipeline step and stores the numbers printed in them (`step_figures.json`); it reads `foam_rate.json`, the foam MAE at three analysis rates from six runs of `scripts/eval_testset.py`. Give figure names to redraw only those, for example `make_step_figures.py colour`.
+
+`measure_load.py` records the processor time of the service with and without the GPU, three runs each, and the state of the stored pictures and clips (`service_load.json`). `measure_rate_effects.py` shows why 2 fps changes the mask IoU (the age of the mask) and the object tracks (`rate_effects.json`). `measure_robustness.py` repeats the randomised fault test with 300 seeds and plants 16 faults, in a temporary copy (`robustness.json`).
+
+The thresholds `ref_*` of the reference method (30, 30, 20) were committed on 29 Nov 2026 at 18:36 and have not changed since. Clips 5-10 were created that day at 20:45, clips 11-12 at 22:03.

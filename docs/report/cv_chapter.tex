@@ -45,7 +45,7 @@ NFR1 & Analyse 1--2 frames per second per source; run 4 sources on one laptop wi
 NFR2 & Keep the drawn regions on the water when the camera drifts or shakes. & \ref{sec:cv-stab} \\
 NFR3 & A failing analyzer or a lost source must not stop the others, and must never look like a quiet tank. &
   \ref{sec:cv-quality} \\
-NFR4 & Reproducible results: a fixed test set split by source, every number produced by a script. &
+NFR4 & Reproducible results: a fixed test set split by source, every measured number produced by a script. &
   \ref{sec:cv-data} \\
 NFR5 & Run on a machine without a GPU. & \ref{sec:cv-perf} \\
 \bottomrule
@@ -212,7 +212,8 @@ led to cutting the outlet pipe out of the zone of clip~5 and to adding the foam 
 of clips
 8--11 were redrawn. (3)~Also on 2/12, two candidate versions of the surface refinement were refused because the IoU on
 clip~8
-fell from 0.82 to 0.62. No threshold was fitted to the test clips, but they did influence these decisions, and the
+fell from 0.82 to 0.62. No threshold was fitted to the test clips (those of method~A, for example, were fixed before
+these clips were generated), but they did influence these decisions, and the
 held-out
 photos were measured once for each of four candidate versions. The results below may therefore be optimistic. Only new
 footage,
@@ -262,22 +263,21 @@ so the delay
 \begin{equation}
   d_\infty(t) = t - \frac{\mu t}{\lambda} = \Bigl(1-\frac{\mu}{\lambda}\Bigr)\,t
 \end{equation}
-grows without limit. With at most $N$ waiting frames, the one taken next is never older than $N$ camera periods, so
-the result is
-never older than
+grows without limit. Now let at most $N$ frames wait. If the camera period and the processing time are constant, the
+frame taken next is at most $N$ camera periods old, so the age of the result is at most
 \begin{equation}
   d_N \le \frac{N}{\lambda} + \frac{1}{\mu}.
   \label{eq:cv-queue}
 \end{equation}
 The price is the share of dropped frames, $1-\mu/\lambda$, which is the same for any $N$: a longer queue does not save
-frames in the
-long run, it only makes the results older.
+frames in the long run, it only makes the results older. A network that delivers frames in bursts, or one slow frame,
+can exceed this bound for a moment.
 
 \paragraph{Worked example.} For $\lambda=24$, $\mu=8$ and $N=4$, Equation~\ref{eq:cv-queue} gives $4/24+1/8=0.29$\,s,
 while the
-unlimited queue is 6.7\,s behind after only 10\,s (Figure~\ref{fig:cv-queue-sim}). The dropped frames are no loss for
-the analyzers: at 2 analysed
-frames per second they need one frame in twelve.
+unlimited queue is 6.7\,s behind after only 10\,s (Figure~\ref{fig:cv-queue-sim}). The analyzers can afford the loss,
+since at 2 analysed frames per second they use one frame in twelve. The price is that anything shorter than the gap
+between two analysed frames can pass unseen; foam and spills last much longer.
 
 \begin{figure}[H]
 \centering
@@ -293,14 +293,14 @@ measured (\texttt{make\_step\_figures.py}).}
   \item \textbf{Learning frames are never dropped.} The foam and overflow references are learnt from the first ten
   frames. Those ten are
         exempt from the queue limit and from the analysis rate, so the references come from the first 0.4\,s of the
-        video even on a
-        busy computer.
+        video even on a busy computer. At start-up the queue can therefore be longer than $N$.
   \item \textbf{Files behave like cameras.} A video file is read at its own frame rate, not as fast as the disk
   allows; otherwise a
         10-second demo would be over in about a second, and the time rules would mean nothing.
   \item \textbf{Lost streams reconnect by themselves}, waiting 1, 2, 4, \ldots\ up to 30\,s between attempts so that a
   dead camera is not
-        hammered with requests. A source that delivers nothing for 3\,s is reported once as \texttt{source\_offline},
+        hammered with requests. A running source that delivers nothing for 3\,s is reported once as
+        \texttt{source\_offline} (one that has never delivered a frame, after a grace time of 10\,s),
         and once as
         \texttt{source\_recovered} when frames return.
   \item \textbf{Time only moves forward.} Capture times come from a monotonic clock and are converted to calendar time
@@ -502,12 +502,15 @@ $\sigma^2=\sigma_W^2+\sigma_B^2$, and $\sigma^2$ does not depend on $t$, so the 
 $\sigma_B^2$ is also the one with the most uniform classes.
 
 Otsu always returns a threshold, even when there is only one hill, and cutting a single hill would throw away half of
-a closed foam layer. The analyzer therefore checks first whether two
-hills exist. It uses the threshold only when
+a closed foam layer. The analyzer therefore uses the threshold only when the split is clear:
 \begin{equation}
   \mu_1-\mu_0 \ge 50 \quad\text{and}\quad \eta = \frac{\sigma_B^2}{\sigma^2} \ge 0.6 ,
 \end{equation}
-that is, when the two means are far apart and the split explains at least 60\,\% of the variance. Colour candidates on
+that is, when the two means are far apart and the split explains at least 60\,\% of the variance. The limits were set
+on the development data and are a practical test, not a proof of two hills: a perfectly flat histogram from 0 to 255
+would pass too ($\mu_1-\mu_0=128$, $\eta=0.75$). Two more rules guard the cut. Each side must hold at least 2\,\% of
+the pixels, and if many candidates lie on the dark side and themselves form two groups at least 40 levels apart, the
+threshold moves halfway to the one found among the candidates. Colour candidates on
 the dark side are then dropped: they are water of the same colour as
 the foam.
 
@@ -595,7 +598,9 @@ case for reporting IoU: the coverage is only 2.1 points off, yet the two masks s
 union. The system takes a bright sky reflection for foam at the top right and misses foam on the left, and the two
 errors cancel. On clip~6 the glare of the sun produces almost all of the 8.8\,\%.
 
-\paragraph{Choosing the right method.} Swapping the methods on every test clip raises the MAE from 5.6 to 20.9 points.
+\paragraph{Choosing the right method.} Swapping the methods on every test clip, each with its own standard settings,
+raises the MAE from 5.6 to 20.9 points. (If only the method name is changed and the local brightness filters of
+method~B stay off, it is 16.0.)
 Without a clean reference, colour takes sky reflections for foam (wrong by 18--36 points on clips 5, 6, 9 and 12);
 with
 foam present at the start, the reference learns foam as water (wrong by 10--21 points on clips 7, 8, 10 and 11). The
@@ -664,7 +669,8 @@ together, multiplied by the colour of the light.
 so that they roughly do~\cite{fairchild}: $L^*$ is lightness from 0 to 100, $a^*$ runs from green to red and $b^*$
 from blue to
 yellow. Two derived values are easier to name: the chroma $C^*=\sqrt{a^{*2}+b^{*2}}$, how strong the colour is, and
-the hue angle $h=\operatorname{atan2}(b^*,a^*)$, which colour it is. The difference between two colours is their
+the hue angle $h=\operatorname{atan2}(b^*,a^*)$, in degrees from 0 to 360, which colour it is. The difference between
+two colours is their
 distance,
 \begin{equation}
   \Delta E_{76} = \sqrt{(\Delta L^*)^2 + (\Delta a^*)^2 + (\Delta b^*)^2}.
@@ -690,13 +696,16 @@ development clips in the $a^*b^*$ plane with the naming sectors of Table~\ref{ta
 \paragraph{Removing the colour of the light.} In linear RGB the camera value is approximately the product of surface
 colour and light colour, channel by channel. If one region of the picture is known to be neutral grey, any tint it
 shows comes from the light, and dividing by it removes the tint
-from the whole picture. This is the von Kries correction~\cite{fairchild}. With $c_r$ the median linear value of
+from the whole picture. This is the idea of von Kries~\cite{fairchild}, who scaled the responses of the three cone
+types of the eye; scaling the camera channels R, G and B instead is a common approximation. With $c_r$ the median
+linear value of
 channel $c$ in the reference region, the gains
 \begin{equation}
   g_c = \frac{Y(L^*_\text{ref})}{c_r}, \quad c\in\{R,G,B\}, \qquad Y(L^*) = \Bigl(\frac{L^*+16}{116}\Bigr)^3
   \label{eq:cv-kries}
 \end{equation}
-turn the reference into a neutral grey of lightness $L^*_\text{ref}=50$, close to an 18\,\% grey card. They remove the
+turn the reference into a neutral grey of lightness $L^*_\text{ref}=50$, close to an 18\,\% grey card. (The cube holds
+for $L^*>8$; below that CIELAB is linear.) They remove the
 tint and also fix the brightness. Two details make it work: the stored pixel values must first be converted from sRGB
 to linear light, because the product model does not hold for gamma-coded
 values; and over- or under-exposed reference pixels are discarded, because a clipped channel no longer tells its true
@@ -732,7 +741,9 @@ otherwise & red & dye \\
 \end{table}
 
 \paragraph{Results.} To test the correction, every test clip was shown under five simulated lights (warm, cool, green,
-dim, bright), applied to the whole frame in linear RGB. Without a reference the same water drifts by 7.5--11.7 units
+dim, bright), applied to the whole frame in linear RGB. The foam mask of the recorded frame was kept and the smoothing
+switched off, so that only the colour step is tested. Without a reference the same water drifts on average by
+7.5--11.7 units, depending on the light,
 and changes its name; with a patch of the tank wall as reference it
 moves by 0.2--0.4 and always keeps its name (Table~\ref{tab:cv-colour}, Figure~\ref{fig:cv-colour}).
 
@@ -746,7 +757,7 @@ moves by 0.2--0.4 and always keeps its name (Table~\ref{tab:cv-colour}, Figure~\
  & No reference & Wall as reference \\
 \midrule
 Correct name under the recorded light & 7 of 8 & 7 of 8 \\
-$\Delta E_{76}$ under another light (range over the five lights) & 7.5--11.7 & \textbf{0.2--0.4} \\
+Mean $\Delta E_{76}$ under another light (range over the five lights) & 7.5--11.7 & \textbf{0.2--0.4} \\
 Same name under another light & 15--83\,\% & \textbf{100\,\%} \\
 \bottomrule
 \end{tabular}
@@ -761,8 +772,9 @@ changes with the light; with the wall as reference (right) it does not.}
 \end{figure}
 
 \paragraph{Limits.} The simulation multiplies the whole frame by one light, which is exactly the model the correction
-assumes, so this result shows that the method is implemented correctly; it does not show how a real card behaves under
-uneven light. Concrete is only roughly neutral, and its own tint is
+assumes, so this result shows that the arithmetic of the correction is right. It does not show how a real card behaves
+under uneven light, nor how a change of light affects the foam mask that comes before. Concrete is only roughly
+neutral, and its own tint is
 removed from the water too. On site a grey card should be fixed to the wall. Clip~9 is named grey instead of brown
 because its chroma stays below the limit of 7: 5.9 as recorded and 1.9 after the correction; the boundaries need
 samples from the plant and the names its operators use.
@@ -825,7 +837,8 @@ $3\Delta t$: 1.5\,s at 2 frames per second and 3\,s at one. A second rule theref
 consecutive frames at or above 15\,\% that span at least 0.25\,s are also enough. At these low rates its bound is
 $2\Delta t$. At the full rate the three-frame rule is always the
 faster one, so nothing changes there. The time rule is the stricter of the two about its evidence: a frame below
-15\,\% or a gap over 2.5\,s starts it again.
+15\,\% or a gap over 2.5\,s starts it again. The bounds assume that the frames arrive; when the stream drops frames,
+the longest gap between two delivered frames must be added to $\Delta t$, and the delay of the queue to the result.
 
 \paragraph{What counts as no evidence.} If less than half of the zone is visible because the camera moved, the
 analyzer reports an error instead of ``quiet'', and the confirmation starts from zero. One hidden frame must not join
@@ -872,8 +885,9 @@ particular idea is a second round: confident boxes are paired first, and the tra
 the \emph{weak} boxes, because an object that is half under water often still has a box, only with low confidence.
 
 \paragraph{Method: from tracks to one event.} The zone rule raises one \texttt{foreign\_object} event when the bottom
-centre of a track's box has stayed inside the tank polygon for 1\,s. It raises no second event for that track until
-the track has been gone for more than 2\,s. Fixed objects such as an outlet pipe are cut out
+centre of a track's box was first seen inside the tank polygon at least 1\,s ago and has not been away since for more
+than 2\,s. A short absence is forgiven on purpose, because the detector often misses a frame. The same 2\,s must pass
+before the same track can raise a second event. Fixed objects such as an outlet pipe are cut out
 of the polygon.
 
 \paragraph{Method: the foam filter.} The river model has never seen aeration, and it reports bursts and foam clumps as
@@ -910,9 +924,12 @@ Surrounding foam reaches into the middle of the box when the object is small or 
 filter does not hold there. It was introduced for an earlier state of the zones and analyzers, and should be switched
 off or replaced when the detector is trained on tank pictures.
 
-\paragraph{Why not detect at 2 frames per second as well?} It was tried: clip~4 then raises no event at all. ByteTrack
-pairs boxes by overlap, and an object that moves more than its own length between two frames has no overlap left with
-its old box. It gets a new identity each time and never completes one second in the zone. The detector therefore runs
+\paragraph{Why not detect at 2 frames per second as well?} It was tried: clip~4 then raises no event at all. The
+detector still finds boxes on 14 of the 19 frames analysed after the start, but the tracker does not trust them.
+ByteTrack confirms a new track only if the next analysed frame holds a matching box, where the overlap (IoU)
+multiplied by the confidence must reach 0.3. After half a second the boxes of the same object overlap by only
+0.4--0.6, and with confidences below 0.55 the product is 0.13--0.30. One track was confirmed, for 0.5\,s, and the zone
+rule asks for 1\,s. The detector therefore runs
 as often as
 the computer allows, while the analyzers stay at 2.
 
@@ -930,13 +947,14 @@ JSON object per line.
 
 \paragraph{Evidence.} An alert must show what happened \emph{before} it. The pipeline keeps the last seconds of
 annotated video in memory as JPEG pictures. When an event fires, a snapshot is stored at once, and the clip is
-completed with the following 3\,s and encoded in the background. A typical event is:
+completed with the following 3\,s and encoded in the background. An event looks like this:
 
 \begin{small}
 \begin{verbatim}
 {"event_id": "gemini3_tran_be-20261213T135217-a1b2c3",
  "source_id": "gemini3_tran_be", "event_type": "overflow",
  "occurred_at": "2026-12-13T13:52:17.345+07:00",
+ "created_at": "2026-12-13T13:52:17.420+07:00",
  "result": {"zone_id": "floor", "changed_ratio": 0.436, "on_ratio": 0.15},
  "evidence_path": "evidence/gemini3_tran_be-20261213T135217-a1b2c3.jpg",
  "evidence_clip": "evidence/gemini3_tran_be-20261213T135217-a1b2c3.mp4"}
@@ -1010,8 +1028,10 @@ Figure~\ref{fig:cv-rate} collects the two places where counting seconds matters.
 foam error grows from 5.6 to 7.6 points at one frame per second; with the weight of Equation~\ref{eq:cv-ema} it stays
 between 5.4 and 5.6. The overflow alarm is 0.5\,s earlier at 2 frames per second and 1\,s earlier at one.
 The coverage survives the low rate better than the mask does: against the hand masks the coverage error stays at 5.0
-points (4.9 at one frame per second), but the mean IoU falls from 0.54 to 0.47, because the last analysed mask can be
-half a second old while the foam drifts on.
+points (4.9 at one frame per second), but the mean IoU falls from 0.54 to 0.47. The cause is the age of the mask: at
+the moment of the hand masks the last analysed frame is 0.125\,s old, and the mask of that same frame from the
+full-rate run also scores 0.47 (\texttt{measure\_rate\_effects.py}). Foam drifts visibly in an eighth of a second,
+while its total area hardly changes. Just before the next analysis the mask is up to half a second old.
 
 \subsection{Where the time goes}
 
@@ -1042,11 +1062,11 @@ YOLOv8n and ByteTrack, CPU & 34.0 & \multicolumn{2}{c}{own thread} \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:cv-cost} explains the choice of rate. Analysing every frame costs about one second of computing for
-each second of video, so one source fills a processor core and four sources need four. At 2 analysed frames per second
-the same work takes a fifth of that. The table leaves out decoding, drawing and the JPEG pictures of the
-evidence buffer, so the real load is higher. The detector also runs on the CPU alone (NFR5), at 34\,ms per frame for
-one source; four sources share that time, and each is then analysed less often.
+Table~\ref{tab:cv-cost} explains the choice of rate. Analysing every frame takes about one second for each second of
+video, so even a single source leaves the pipeline thread no time to spare. At 2 analysed frames per second the same
+work takes a fifth of that. The table leaves out decoding, drawing and the JPEG pictures of the
+evidence buffer, so the real load is higher. These are elapsed times; they do not say how many processor cores are
+busy, because OpenCV spreads its work over several. That is measured for the complete service below.
 
 \subsection{Four cameras at once}
 
@@ -1077,8 +1097,16 @@ finished frame falls as well, from
 All ten runs raised the overflow event on clips 1 and 3 exactly once, and clip~4 gave 1--2 object events with every
 frame analysed and 2--3 at the lower rate, because the detector gets more frames when the analyzers need less time. A
 dropped
-frame costs smoothness in the preview and in the evidence clip. It does not cost a measurement as long as one frame in
-twelve gets through.
+frame costs smoothness in the preview and in the evidence clip. It matters to the analyzers only when a gap in the
+stream is longer than the time between two analysed frames.
+
+\paragraph{Processor load, and no GPU.} In a second series, three runs per setting, the processor time of the whole
+service was recorded (\texttt{measure\_load.py}). It kept 3.5--5.4 cores busy with every frame analysed, 3.3--3.9 at 2
+frames per second, and 5.2--5.5 at 2 frames per second with the detector on the processor instead of the GPU. Without
+the GPU all four sources ran without errors, both overflows were reported in each run, and the median drops were
+12, 23, 21 and 11\,\%, no worse than the 12, 37, 20 and 16\,\% with it in the same series (NFR5). Clip~4 gave one object event instead of one or two. The series
+also shows how sensitive the figures are: in one run with the GPU, started while other programs used 40\,\% of the
+processor, the drops rose to 21, 75, 32 and 50\,\%. A computer of its own is needed on site.
 
 \section{Designing for failure}
 \label{sec:cv-quality}
@@ -1096,9 +1124,9 @@ the question of what can fail, and gives each failure a defined result (Table~\r
 \toprule
 What fails & What the system does \\
 \midrule
-Camera or network & Reconnects with growing pauses; \texttt{source\_offline} after 3\,s, \texttt{source\_recovered} later. \\
+Camera or network & Reconnects with growing pauses; \texttt{source\_offline} after 3\,s without a frame (10\,s at start-up), \texttt{source\_recovered} later. \\
 One analyzer & Its measurement becomes \texttt{status: error}; the other analyzers, tanks and zones go on. \\
-Detector fails or hangs & Reported as an error after 5\,s, not as ``no objects''; foam and overflow are not affected. \\
+Detector fails or hangs & An exception is reported with the next frame, a hang after 5\,s; never as ``no objects''. Foam and overflow are not affected. \\
 Camera moved too far & A spill zone less than half visible is an error; the black border is never measured. \\
 Disk full & Alarms stay in memory (up to 1\,000), are still served by the API, and are written in order when the disk accepts them again. \\
 No memory for a picture & The alarm is stored without its picture: the alarm matters more than the evidence. \\
@@ -1118,8 +1146,9 @@ be claimed.
 
 Two checks go beyond fixed cases. A randomised test mixes clock jumps, detector faults, unusable boxes and a full
 disk: in 300 random runs of 12 spills each, every spill that lasted for 12 analysed frames gave exactly one stored
-event. And to test the tests, 16 faults were planted in the code one at a time; after one test had been strengthened,
-the suite caught all 16.
+event (the test suite itself runs 12 of them). And to test the tests, 16 faults were planted in the code one at a
+time; after one test had been strengthened, the suite caught all 16. Both checks can be repeated with
+\texttt{measure\_robustness.py}.
 
 \section{Discussion}
 \label{sec:cv-limits}
@@ -1136,16 +1165,16 @@ Table~\ref{tab:cv-status} compares the results with the requirements of Section~
 ID & Status & Evidence and what is missing \\
 \midrule
 FR1 foam & met on test video & Error 5.0 points against 7 hand masks, 5.6 against all labels, 8.3 on 15 held-out real photos. Weak under glare and reflections. \\
-FR2 overflow & met on dev video & 2 of 2 spills, no false alarm on 2 clips. No spill in the test set. \\
+FR2 overflow & met on dev video & 2 of 2 spills, each with picture and video clip; no false alarm on 2 clips. No spill in the test set. \\
 FR3 objects & partly met & 4 of about 10 objects detected, 2 reported after the foam filter, one of them twice; 2 false events on 8 test clips. \\
 FR4 colour & met in simulation & Right name on 7 of 8 clips; stable under simulated light only with a reference region. \\
 FR5 tanks & met & Checked on a divided clip, not on two real tanks. \\
 FR6 interface & met & Contract and tests; used by the backend of the project. \\
-NFR1 rate & partly met & At 2 frames per second the median drop is 11--25\,\%; one source of four misses the target. \\
+NFR1 rate & partly met & At 2 frames per second the median drop is 11--25\,\% in the first series and 12--37\,\% in the second; clip~2 misses the target in both. \\
 NFR2 camera & met on one clip & Pan and zoom on clip~10; no parallax. \\
 NFR3 failures & met & Table~\ref{tab:cv-fail}. \\
-NFR4 reproducible & met & Fixed split, scripts and stored logs; the clips are not fully blind. \\
-NFR5 no GPU & met for one source & Detector at 34\,ms per frame on the CPU; four sources on the CPU were not measured. \\
+NFR4 reproducible & met & Fixed split, scripts and stored logs. Labels, the moment a spill arrives and the count of distinct objects were read by eye. The clips are not fully blind. \\
+NFR5 no GPU & met, with the limits of NFR1 & Four sources on the processor alone: no errors, median drop 11--23\,\%. \\
 \bottomrule
 \end{tabular}
 \end{table}

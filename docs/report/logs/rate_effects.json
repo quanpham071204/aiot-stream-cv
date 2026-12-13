@@ -1,0 +1,84 @@
+{
+ "mask": {
+  "g05_bot_lan": {
+   "age_s": 0.125,
+   "iou_full": 0.75,
+   "iou_full_older_frame": 0.674,
+   "iou_2fps": 0.674
+  },
+  "g06_nang_choi": {
+   "age_s": 0.125,
+   "iou_full": 0.043,
+   "iou_full_older_frame": 0.045,
+   "iou_2fps": 0.045
+  },
+  "g07_bot_xam": {
+   "age_s": 0.125,
+   "iou_full": 0.51,
+   "iou_full_older_frame": 0.487,
+   "iou_2fps": 0.487
+  },
+  "g08_bot_vang_day": {
+   "age_s": 0.125,
+   "iou_full": 0.845,
+   "iou_full_older_frame": 0.808,
+   "iou_2fps": 0.808
+  },
+  "g09_suc_khi_bot_kem": {
+   "age_s": 0.125,
+   "iou_full": 0.596,
+   "iou_full_older_frame": 0.415,
+   "iou_2fps": 0.415
+  },
+  "g10_camera_lia": {
+   "age_s": 0.125,
+   "iou_full": 0.667,
+   "iou_full_older_frame": 0.529,
+   "iou_2fps": 0.521
+  },
+  "g11_u_am": {
+   "age_s": 0.125,
+   "iou_full": 0.349,
+   "iou_full_older_frame": 0.323,
+   "iou_2fps": 0.323
+  }
+ },
+ "tracks": {
+  "all": {
+   "frames": 240,
+   "detections": 234,
+   "identities": 8,
+   "longest_s": 4.0,
+   "boxes": null
+  },
+  "2": {
+   "frames": 29,
+   "detections": 2,
+   "identities": 1,
+   "longest_s": 0.5,
+   "boxes": {
+    "7": [
+     [
+      6.38,
+      824,
+      332,
+      937,
+      431
+     ],
+     [
+      6.88,
+      844,
+      323,
+      954,
+      419
+     ]
+    ]
+   }
+  }
+ },
+ "mask_mean": {
+  "iou_full": 0.537,
+  "iou_full_older_frame": 0.469,
+  "iou_2fps": 0.468
+ }
+}
