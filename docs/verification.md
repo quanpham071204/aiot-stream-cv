@@ -1,0 +1,73 @@
+# Reproducing the CV measurements
+
+Run from the project root in a disposable copy with local video files, model weights and the project interpreter. Use a fresh output directory. These are reproduction instructions for measurements from different dates. They do not imply that the current tree was used for every historical run.
+
+## Regression tests and demo clips
+
+```powershell
+python -m ruff check aiot tests
+python -m pytest -q -p no:cacheprovider tests/test_cv_review2.py
+python -m pytest -q -p no:cacheprovider tests
+$env:AIOT_CLIP_TESTS='1'
+python -m pytest -q -p no:cacheprovider tests/test_gemini_clips.py
+```
+
+The patched copy has 484 default passes and three opt-in cases. The clip tests use AI-generated development videos.
+
+```powershell
+python docs/report/measure_dev.py
+python docs/check_overflow.py
+python docs/check_objects.py
+```
+
+The first command writes timing data to `docs/report/measure_dev.json`. Its stage costs are hardware-dependent (the chapter reports 10 Dec measurements). The second checks all four videos with the configured warm-up, stabilisation, valid mask and pipeline scheduler. Full-rate spill times on clips 1 and 3 are 3.96 and 4.71 s and the corresponding 2 fps times are 4.38 and 5.38 s. Clips 2 and 4 should raise no event. The first command also measures 1 fps. Compare the alarms with full rate to obtain delays. The third command counts clip 4 events with and without foam filtering at full and reduced detector rates. Identifying the bag and glove across track IDs requires visual review. Counts of distinct objects cannot be inferred solely from event counts.
+
+## Evaluation clips and water colour
+
+```powershell
+$out = Join-Path $env:TEMP ("cv-eval-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $out | Out-Null
+python scripts/eval_testset.py --warmup 10 --no-surface-refine --out "$out/before"
+python scripts/eval_testset.py --warmup 10 --out "$out/full"
+python scripts/eval_testset.py --warmup 10 --analyze-fps 2 --out "$out/two"
+python scripts/eval_testset.py --warmup 10 --analyze-fps 1 --out "$out/one"
+python scripts/eval_testset.py --warmup 10 --model models/rac-noi/rac-noi_n640.pt --conf 0.20 --out "$out/model"
+python scripts/eval_water_colour.py --every 1 --out "$out/water"
+foreach ($run in 'before','full','two','one') {
+    $data = Get-Content "$out/$run/ket_qua.json" -Raw -Encoding utf8 | ConvertFrom-Json
+    $rows = $data.clips.rows
+    $data.foam_mae_mean
+    $rows | Where-Object { $null -ne $_.iou } | Measure-Object -Property abs_err,iou -Average
+    $rows | Where-Object { $null -eq $_.iou } | Measure-Object -Property abs_err -Average
+}
+```
+
+- The 13 Dec baseline is 5.2 points with refinement disabled. With refinement, the mixed-label MAE is 5.6 / 5.6 / 5.4 points at full / 2 / 1 fps. The seven masks give 7.1 → 5.0 points and mean IoU 0.47 → 0.54 at full rate. The other 41 labels are AI visual estimates. Clip 11 at 6.5 s gives 26.5% against 24.4%, a 2.1 point difference. IoU uses mask intersection divided by union. These evaluation clips informed earlier development decisions.
+- Swapping the foam method of every clip gives a full-rate MAE of 20.9 points (13 Dec). Copy `testset/manifest.yaml` and pass the copy with `--manifest`. Colour clips become `method: reference` without `colors`, `darker_than_local` and `brighter_than_local`. Reference clips become `method: colour` with `colors: [white, brown, grey, shadow]`, `darker_than_local: 10` and `brighter_than_local: 8`, the options of the other colour clips. Changing only `method` leaves the local filters off and gives 16.0 points.
+- At 2 and 1 fps the seven masks give 5.0 and 4.9 points and a mean IoU of 0.47 (13 Dec).
+- The full-rate model run gave two events on negative clips g05 and g08. There are no positive objects for recall and no configured spill zones for an overflow score. The ±2 s tolerance applies to spill matching only.
+- The colour script checks eight names and five uniform lighting changes against each original frame. Both versions matched 7/8 names. Across lights, mean ΔE76 ranged from 7.5 to 11.7 without correction and 0.2 to 0.4 with the wall reference. Name retention was 15–83% and 100%, respectively. This test reuses the mask and bypasses temporal smoothing.
+
+## Photographs
+
+Set `$photos` to the directory containing the 29 photographs. Use the output directory created above. The 14/15 split is in the two lists. Compare the `ref_claude` summary against the visual estimates.
+
+```powershell
+$names = Get-Content scripts/foam_t052_dev.txt,scripts/foam_t052_holdout.txt -Encoding utf8
+[IO.File]::WriteAllLines("$out/photos.txt", [string[]]$names, [Text.UTF8Encoding]::new($false))
+python scripts/foam_eval.py $photos --colors white brown grey shadow --rois scripts/foam_rois.json --darker-than-local 10 --brighter-than-local 8 --only "$out/photos.txt" --summary-only --out "$out/before.jpg" --no-surface-refine
+python scripts/foam_eval.py $photos --colors white brown grey shadow --rois scripts/foam_rois.json --darker-than-local 10 --brighter-than-local 8 --only "$out/photos.txt" --summary-only --out "$out/after.jpg"
+```
+
+The archived MAE values are 11.1 and 7.3 points on the combined set. Compare subsets with the corresponding list.
+
+## Live service throughput
+
+For each trial copy `config.demo.gemini.yaml` outside the project and set `events.dir` to a fresh temporary path. Keep the four sources together and start only one service instance at a time. Record idle load and running applications before each launch.
+
+```powershell
+python run.py --config $copy --duration 14 --no-api
+Get-Content "$eventsDir/metrics.json" -Raw | ConvertFrom-Json | Select-Object source_id,frames_received,frames_dropped,drop_rate
+```
+
+Read `drop_rate` per source. Compute the median and maximum for each source across runs separately. The chapter's seven runs on 13 Dec gave medians of 10%, 30%, 21% and 13%. The 10 Dec comparison used 20 s runs at full analysis rate and 2 fps. Historical load, previous versions and raw logs are needed to recreate those exact figures. The earlier 30 Nov plot predates the new masks and time rule. Do not present it as a measurement of the patched copy.

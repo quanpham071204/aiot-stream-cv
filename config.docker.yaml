@@ -25,6 +25,7 @@ sources:
         zone_id: tray_front
         roi: [[100, 240], [380, 240], [380, 300], [100, 300]]
         cooldown_s: 30
+        confirm_s: 0.25
   # Intentionally offline source for demonstrating reconnect and health events.
   - id: cam02_offline
     uri: rtsp://127.0.0.1:8554/not-running

@@ -33,14 +33,14 @@ One JSON object per line in `output/events.jsonl`, also returned by `GET /events
 
 | Field | Type | Meaning |
 |---|---|---|
-| `event_id` | string | `<source_id>-<local time>-<random>`; unique, also the evidence file name |
+| `event_id` | string | `<source_id>-<local time>-<random>`; unique, also the evidence file name. The source part is shortened to 60 characters and special characters become `_`: read `source_id`, do not parse the id |
 | `source_id` | string | source `id` from the config |
 | `event_type` | string | see table below |
-| `occurred_at` | string | capture time of the frame that triggered the event |
-| `created_at` | string | time the event was written |
+| `occurred_at` | string | capture time of the frame that triggered the event; with a detector in its own thread this is the frame the object was seen on, up to a few frames older than the picture. Health events carry the time of the check |
+| `created_at` | string | time the event was created; unchanged when the disk was full and the record is written later |
 | `result` | object | type-specific payload |
 | `evidence_path` | string or null | annotated snapshot, relative to the output directory |
-| `evidence_clip` | string or null | video clip, relative to the output directory; the file is complete `clip_post_s` seconds after `created_at` |
+| `evidence_clip` | string or null | video clip, relative to the output directory; recording covers `clip_post_s` seconds after the picture (less if the service stops first), then the file is encoded: use it when `clip_status` is `ready` |
 
 ### Event types
 
@@ -52,6 +52,7 @@ One JSON object per line in `output/events.jsonl`, also returned by `GET /events
 | `source_recovered` | an offline source delivers frames again | same as above |
 | `source_ended` | a video file reached its end (`loop: false`) | same as above |
 | `overflow` | the overflow check zone stays changed (`on_ratio`, `confirm_frames`); at most one per `cooldown_s` ([analyzers](analyzers.md)) | `zone_id`, `changed_ratio` (0–1, share of the zone that changed), `on_ratio` |
+| `water_colour_change` | the named water colour changed and the new one held for `confirm_s`; only when `confirm_s` is set in the source's `water_colour` block; at most one per `cooldown_s` | `from`, `to` (colour names), `from_vi`, `to_vi`, `lab` (L*, a*, b*), `hex`, `balanced`; `tank_id` when configured under a tank |
 
 Example `overflow` result: `{"zone_id": "tray_front", "changed_ratio": 1.0, "on_ratio": 0.15}`, with
 `evidence_path` and `evidence_clip` like other alerts.
@@ -88,11 +89,12 @@ History response:
 }
 ```
 
-The `snapshot` is the number of valid append-only log records visible at the initial query. Pass it
+The `snapshot` is the number of valid append-only log records visible at the initial query,
+plus events still waiting for the disk. Pass it
 back on subsequent pages and export to exclude newer appended events and prevent shifting pages.
 Omit it to refresh. Facets include all source IDs/event types within that snapshot, including cameras
 no longer configured. A snapshot pins event membership, not changing evidence status. Do not externally
-rewrite/rotate the log while browsing a snapshot. Exports ignore pagination and preserve filters/snapshot;
+rewrite/rotate the log while browsing a snapshot. Exports check `limit` and `offset` but return all pages, and preserve filters/snapshot;
 CSV is UTF-8 with BOM, proper quoting, and spreadsheet formula prefixes neutralized.
 
 API events add optional `image_status`, `clip_status`, `clip_error`, and `clip_playable`:
@@ -109,7 +111,7 @@ API events add optional `image_status`, `clip_status`, `clip_error`, and `clip_p
 
 Lifecycle metadata is stored atomically under `output/evidence-metadata/`, separately from the original
 JSONL contract. Preserve this directory with the log/evidence across restarts. Clips are written to
-private temporary names and published at the final path after encoding. Even if a camera stops sending
+temporary names, which the API does not serve, and published at the final path after encoding. Even if a camera stops sending
 frames, its pending clip finishes with available frames after the post-event window. Failed writes are
 reported rather than left permanently pending. A crash during writing becomes `interrupted` on restart.
 
@@ -133,8 +135,11 @@ events:
 
 At startup and periodically, referenced evidence exceeding age limits is removed; if over the size
 budget, oldest referenced files are removed first. Active clips and their images are protected. This
-is a periodic budget, not a hard disk quota: active/temp/unrelated files may exceed it. Unrelated files
-and the event log are never deleted; removed evidence retains a durable `expired` status. History and
+is a periodic budget, not a hard disk quota: active/temp/unrelated files may exceed it. Files written since the
+service started are aged by elapsed time, older files by their date. While the computer's clock is over an
+hour away from where it was at the start, nothing is expired by age. Unrelated files
+and the event log are never deleted; removed evidence keeps the status `expired`. While the disk refuses writes, up
+to 1,000 evidence states wait in memory; beyond that a state is dropped and logged, `failed` and `expired` last. History and
 metadata continue to grow. Large deployments should move querying/indexing and long-term storage to
 the planned management backend rather than rely on full JSONL scans/exports in memory.
 
@@ -146,7 +151,7 @@ the planned management backend rather than rely on full JSONL scans/exports in m
 |---|---|
 | `source_id`, `uri` | identity of the source |
 | `state` | `connecting`, `running`, `reconnecting`, `ended` or `stopped` |
-| `healthy` | `running` and last frame younger than `stale_after_s` |
+| `healthy` | `running` and last frame at most `stale_after_s` old |
 | `fps` | input frame rate (exponential moving average) |
 | `processing_fps` | frames per second through detection and rules |
 | `frames_received`, `frames_dropped`, `buffered` | ingest counters; drops happen when inference is slower than the source |
@@ -179,9 +184,15 @@ Before the first inference result (including a source that never connects), the 
 `{"source_id": "cam01", "status": "waiting"}`. This is unknown, not zero detections.
 Older service versions may return `null` for this state; clients should accept both forms.
 `waiting` does not mean the camera is online: use `/health` for camera connectivity.
+With `model.async: true` the analyzers start before the first detection ends. The entry is then still
+`waiting`, without `tracks` and `counts`, but already has `measured_at` and the configured ones of `analyzers`,
+`foam_coverage`, `tanks` and `camera`. The entry goes back to `waiting` when the last detection is too old, or was
+made before the camera changed its resolution. An event from such a detection has no picture and no clip.
 
 If inference fails, the entry is `{"status": "error", "error": "...", ...}`. Consumers must treat
-this as "unknown", not as "no detections".
+this as "unknown", not as "no detections". This also covers a detector thread that fails or has not
+answered for 5 s. The entry keeps `analyzers`, `foam_coverage` and `tanks`, which do not depend on the
+detector and stay valid, and `camera`; it has no `tracks` and no `counts`.
 
 ### Analyzer measurements
 
@@ -205,6 +216,16 @@ When analyzers are configured ([analyzers](analyzers.md)), each observation also
 | `learning` | `overflow` is learning the empty check zone; no `active` field yet | "learning" |
 | `error` | the analyzer failed on this frame; `error` has the message | "unknown", never 0 % |
 
+`overflow` also reports `error` when less than half of its check zone is inside the camera image (camera
+moved, see `stabilize`).
+
+`water_colour` reports `status: ok` with `colour`, `colour_vi`, `lab` (L*, a*, b*), `chroma`, `hue_deg`,
+`hex`, `balanced` (`true` when the light was corrected with `white_ref`), `pixels` and `updated_at`, or
+`status: no_water` with `updated_at` only, when foam or the picture border leaves too few water pixels.
+
+With `stabilize` on, the observation has a `camera` block: `shift_px`, `rotation_deg`, `inliers` and
+`lost_frames` (frames where the camera position could not be estimated).
+
 `overflow.active` is `true` while the zone is in alarm. `foam_coverage` is absent when the analyzer is
 not configured. Consumers must treat a missing value or a non-`ok` status as unknown, not as 0 %.
 
@@ -212,7 +233,7 @@ not configured. Consumers must treat a missing value or a non-`ok` status as unk
 
 A source may list `tanks` in its config; each tank has an `id`, an optional display `name` and its own
 analyzers (foam ROI, overflow zone, water colour). The observation then has `tanks`, one entry per tank
-in config order, with the same per-analyzer objects as above (also present as `analyzers.tanks`):
+with an enabled analyzer, in config order, with the same per-analyzer objects as above (also present as `analyzers.tanks`):
 
 ```json
 "tanks": [
@@ -227,7 +248,7 @@ in config order, with the same per-analyzer objects as above (also present as `a
 ```
 
 A tank that can spill at several places configures `overflow` as a list of zones. Its `overflow` is then
-a list too, one entry per zone in config order (the same applies to a source-level `analyzers.overflow`):
+a list too, one entry per enabled zone in config order (the same applies to a source-level `analyzers.overflow`):
 
 ```json
 "overflow": [
@@ -290,8 +311,9 @@ to apply changes. It contains no camera connection credentials.
 `processing_fps`, `infer_ms` and `latency_ms` (each with `p50`, `p95`, `max`), `analyzer_ms`
 (per analyzer, same percentiles), `analyzer_errors` (count per analyzer; tank analyzers are keyed `<tank_id>.<analyzer>`, e.g.
 `tank_b.overflow`, and zones of an overflow list `<...>.overflow.<zone_id>`, e.g. `tank_b.overflow.floor`), `reconnects`,
-`inference_errors`, `events` (count per type), `clips_written`, `clips_failed`.
-Percentiles cover the last 1000 processed frames.
+`inference_errors`, `frame_errors` (frames lost to an unexpected fault; the pipeline goes on), `events` (count per type),
+`clips_written`, `clips_failed`.
+Percentiles cover the last 1000 samples of each metric.
 
 ## Clock
 

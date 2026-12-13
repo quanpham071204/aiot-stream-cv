@@ -124,7 +124,8 @@ config.yaml     sample configuration
 
 What is implemented, measured and still open is tracked in [docs/status.md](docs/status.md).
 The pipeline runs end to end. Detection accuracy (missed events, false alarms, ID switches)
-has not been measured because no labelled video is available.
+has not been measured on real tank video because no labelled footage is available. Foam, overflow and water
+colour were measured on AI-generated clips and photos: see [docs/verification.md](docs/verification.md).
 
 ## Licensing
 

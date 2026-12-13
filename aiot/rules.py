@@ -5,6 +5,7 @@ from typing import Iterable, Optional
 
 import numpy as np
 
+from .checks import number
 from .vision import Track
 
 
@@ -56,6 +57,10 @@ class ZoneIntrusionRule:
             raise ValueError(f"zone {zone_id!r}: event_type must be one of {list(EVENT_TYPES)}, got {event_type!r}")
         if polygon is None or len(polygon) < 3:
             raise ValueError(f"zone {zone_id!r}: polygon needs at least 3 points")
+        number(f"zone {zone_id!r}: min_dwell_s", min_dwell_s)
+        number(f"zone {zone_id!r}: lost_timeout_s", lost_timeout_s)
+        if isinstance(classes, str):
+            raise ValueError(f"zone {zone_id!r}: classes must be a list, got {classes!r}")
         self.event_type = event_type
         self.tank_id = tank_id
         self.zone_id = zone_id
@@ -64,6 +69,7 @@ class ZoneIntrusionRule:
         self.lost_timeout_s = lost_timeout_s
         self.classes = set(classes) if classes else None
         self._state: dict[int, dict] = {}
+        self._last_t: Optional[float] = None
         self.inside_ids: set[int] = set()
 
     def _on_foam(self, tr: Track, foam_mask: np.ndarray) -> bool:
@@ -81,6 +87,14 @@ class ZoneIntrusionRule:
         events = []
         self.inside_ids = set()
         self.foam_rejected_ids = set()
+        # Clock set back: move the stored times with it, or the dwell time turns negative and nothing fires.
+        # Small steps back are normal: an async detection carries the time of its own, older frame.
+        if self._last_t is not None and t < self._last_t - max(1.0, self.lost_timeout_s):
+            for s in self._state.values():
+                s["entered_at"] += t - self._last_t
+                s["last_seen"] += t - self._last_t
+            self._last_t = t
+        self._last_t = t if self._last_t is None else max(t, self._last_t)
         # Expire before observing returning tracks, including gaps with no rule updates.
         for tid in [k for k, s in self._state.items() if t - s["last_seen"] > self.lost_timeout_s]:
             del self._state[tid]

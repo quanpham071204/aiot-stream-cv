@@ -19,16 +19,17 @@ import json
 import logging
 import re
 import threading
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import cv2
 
+from .checks import finite
 from .events import EventStore, timestamp
+from .evidence import ClipRecorder
 from .pipeline import SourcePipeline
-from .timeutil import iso
+from .timeutil import iso, now
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +81,7 @@ def make_server(host: str, port: int, pipelines: dict[str, SourcePipeline], stor
             log.debug("api: " + fmt, *args)
 
         def _send(self, code: int, body: bytes, ctype: str, headers: dict | None = None) -> None:
+            self._replying = True
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
@@ -92,18 +94,33 @@ def make_server(host: str, port: int, pipelines: dict[str, SourcePipeline], stor
             self.wfile.write(body)
 
         def _json(self, obj, code: int = 200) -> None:
-            self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+            self._send(code, json.dumps(finite(obj), ensure_ascii=False).encode("utf-8"),
+                       "application/json; charset=utf-8")
 
         def do_GET(self):  # noqa: N802
+            self._replying = False
+            try:
+                self._route()
+            except Exception as exc:  # noqa: BLE001 - answer with an error code instead of dropping the connection
+                if self._replying and isinstance(exc, OSError):
+                    log.debug("api: client went away")
+                    return
+                log.exception("api: %s failed", self.path)
+                try:
+                    self._json({"error": "internal error"}, 500)
+                except OSError:
+                    pass
+
+        def _route(self):
             url = urlparse(self.path)
             path = url.path.rstrip("/")
             if path == "/health":
-                return self._json({"time": iso(time.time()), "sources": [p.health() for p in pipelines.values()]})
+                return self._json({"time": iso(now()), "sources": [p.health() for p in pipelines.values()]})
             if path == "/observations":
                 return self._json({sid: p.latest_observation or {"source_id": sid, "status": "waiting"}
                                    for sid, p in pipelines.items()})
             if path == "/zones":
-                return self._json({"time": iso(time.time()), "sources": [
+                return self._json({"time": iso(now()), "sources": [
                     {"source_id": sid, "zones": [
                         {"zone_id": rule.zone_id, "event_type": rule.event_type, "tank_id": rule.tank_id,
                          "polygon": rule.polygon,
@@ -112,7 +129,7 @@ def make_server(host: str, port: int, pipelines: dict[str, SourcePipeline], stor
                         for rule in p.rules]}
                     for sid, p in pipelines.items()]})
             if path == "/metrics":
-                return self._json({"time": iso(time.time()), "sources": [p.metrics() for p in pipelines.values()]})
+                return self._json({"time": iso(now()), "sources": [p.metrics() for p in pipelines.values()]})
             if path == "/events":
                 try:
                     limit = int(parse_qs(url.query).get("limit", ["50"])[0])
@@ -131,7 +148,7 @@ def make_server(host: str, port: int, pipelines: dict[str, SourcePipeline], stor
                     if fmt not in ("json", "csv"):
                         raise ValueError("format must be json or csv")
                     options.update(limit=None, offset=0)
-                    events = store.history(**options)["items"]
+                    events = finite(store.history(**options)["items"])
                     body = (export_csv(events) if fmt == "csv"
                             else json.dumps(events, ensure_ascii=False, indent=2).encode())
                     return self._send(200, body, "text/csv; charset=utf-8" if fmt == "csv" else "application/json",
@@ -152,7 +169,8 @@ def make_server(host: str, port: int, pipelines: dict[str, SourcePipeline], stor
             if path.startswith("/evidence/"):
                 name = unquote(path[len("/evidence/"):])
                 f = store.evidence_file(f"evidence/{name}") if Path(name).name == name else None
-                if f is None or not f.is_file() or f.suffix not in (".jpg", ".mp4"):
+                if (f is None or not f.is_file() or f.suffix not in (".jpg", ".mp4")
+                        or name.endswith(ClipRecorder.TEMPORARY)):      # clip still being written
                     return self._json({"error": "not found"}, 404)
                 ctype = "video/mp4" if f.suffix == ".mp4" else "image/jpeg"
                 try:
@@ -164,7 +182,7 @@ def make_server(host: str, port: int, pipelines: dict[str, SourcePipeline], stor
                     headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(f.name)}"
                 start, end, code = 0, size - 1, 200
                 requested = self.headers.get("Range")
-                if requested:
+                if requested is not None:
                     match = re.fullmatch(r"bytes=(\d*)-(\d*)", requested)
                     if not match or not any(match.groups()) or size == 0 or len(requested) > 64:
                         return self._send(416, b"", ctype, {"Content-Range": f"bytes */{size}"})

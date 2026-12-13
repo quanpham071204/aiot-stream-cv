@@ -49,6 +49,7 @@ from typing import Optional, Sequence
 import cv2
 import numpy as np
 
+from ..checks import number
 from ..timeutil import iso
 from . import Analyzer, AnalyzerResult
 
@@ -76,6 +77,12 @@ class FoamCoverage(Analyzer):
                  polygon: Optional[Sequence[Sequence[float]]] = None, exclude: Optional[Sequence] = None,
                  ref_brighter: float = 30.0, ref_saturated: float = 30.0, ref_saturated_brighter: float = 20.0,
                  smooth_tau_s: Optional[float] = None, surface_refine: bool = True):
+        for name, v in (("brighter_than_water", brighter_than_water), ("reset_after_s", reset_after_s),
+                        ("ref_brighter", ref_brighter), ("ref_saturated", ref_saturated),
+                        ("ref_saturated_brighter", ref_saturated_brighter), ("smooth_tau_s", smooth_tau_s),
+                        ("darker_than_local", darker_than_local), ("brighter_than_local", brighter_than_local)):
+            if v is not None:
+                number(f"foam_coverage.{name}", v)
         if method not in ("colour", "reference"):
             raise ValueError("foam_coverage.method must be 'colour' or 'reference'")
         self.method = method
@@ -181,14 +188,18 @@ class FoamCoverage(Analyzer):
         water = cv2.inRange(hsv, np.array(lo, np.uint8), np.array(hi, np.uint8)) == 0
         v = hsv[:, :, 2]
         seen = self._valid_surface(frame.shape)
-        if seen is not None and seen.any():   # the stabiliser's black border is not dark water
-            water &= seen
-            v = np.where(seen, v, np.median(v[seen])).astype(v.dtype)
+        region = self.region(frame.shape)
+        if region is not None:
+            seen = region if seen is None else region & seen
+        if seen is not None:
+            if not seen.any():
+                raise ValueError("foam_coverage: no measurable pixel for calibration")
+            water, v = water[seen], v[seen]
         # almost all white: no water to measure, the darkest part is the best guess
         return float(np.median(v[water])) if water.mean() >= 0.1 else float(np.percentile(v, 5))
 
     def _check_shape(self, frame: np.ndarray) -> None:
-        if self._cal_shape is not None and self._cal_shape != frame.shape:
+        if self._cal_shape is not None and self._cal_shape[:2] != frame.shape[:2]:
             raise ValueError(f"foam_coverage was calibrated on a {self._cal_shape[1::-1]} frame but this frame is "
                              f"{frame.shape[1::-1]}; calibrate again with the same camera setting")
 
@@ -233,7 +244,10 @@ class FoamCoverage(Analyzer):
         """``valid_mask`` warped like the surface (bool), or None when the whole frame is camera image."""
         v = self.valid_mask
         if v is None or v.shape != tuple(shape[:2]):
-            return None
+            h, w = shape[:2]
+            if self.roi is None or (self.roi.min() >= 0 and (self.roi <= (w, h)).all()):
+                return None
+            v = np.ones((h, w), np.uint8)      # the part of the ROI outside the picture is not measured
         return self.surface(v.astype(np.uint8) * 255) >= 250   # edge cells blended with the border: left out
 
     def _area(self, shape: tuple) -> Optional[np.ndarray]:
@@ -549,6 +563,7 @@ class FoamCoverage(Analyzer):
                 self._cal_valid.append(self._valid_surface(frame.shape))
             else:
                 self._cal_samples.append(self._water_level(frame))
+            self._cal_shape = frame.shape
             if len(self._cal_samples) < self.calibrate_frames:
                 return AnalyzerResult(measurement={"status": "calibrating", "calibrated": False,
                                                    "frames_left": self.calibrate_frames - len(self._cal_samples),

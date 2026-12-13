@@ -1,40 +1,38 @@
 # Analyzers: foam coverage, overflow and water colour (wastewater tank, phase 1)
 
-Branch `quan/analyzers`. Two OpenCV analyzers run on every processed frame, next to YOLO
-(object detection/tracking for foreign objects). They need no model and take 1–5 ms per frame.
+Three configurable OpenCV analyzers run on the analysis schedule. Object detection has its own schedule.
 
 | Analyzer | Output | Alert |
 |---|---|---|
-| `foam_coverage` | % of the tank surface covered by foam, every frame (`/observations`) | none in phase 1 |
-| `overflow` | changed ratio of a check zone outside the tank wall | one `overflow` event per spill, with snapshot + clip |
+| `foam_coverage` | measured foam percentage on analysed frames | none in phase 1 |
+| `overflow` | fraction of changed pixels in a visible check zone | `overflow` subject to confirmation and cooldown |
+| `water_colour` | Lab estimate and name, or `no_water` when samples are insufficient | optional `water_colour_change` |
 
 Foreign objects use the YOLO + ByteTrack path with a zone over the tank surface configured as
-`event_type: foreign_object`: one `foreign_object` event per object that stays on the surface for
-`min_dwell_s` (snapshot + clip). The team's own model plugs in through `model.weights` and its class names
-go in the zone's `classes`; until then the stock COCO `yolov8n.pt` with floating classes (bottle, cup,
-ball, bag ...) stands in. With `model.async: true` YOLO runs in its own
-thread, so a slow model never slows down the two analyzers.
+`event_type: foreign_object`. The rule measures dwell per track, so one object can trigger more than
+once after a track ID change. The demo uses the river model specified in `config.demo.gemini.yaml`.
+In asynchronous mode, detection runs on a worker thread and a busy worker can skip submissions.
 
 The floating-waste model was trained on rivers and calls aeration bursts and foam clumps
 `floating_waste`. A foreign-object zone can drop those with `foam_max: 0.4` and `foam_below_conf: 0.5`:
-a box whose middle half is at least 40 % foam (mask from the source's `foam_coverage` analyzer) is
+a box whose central half along both axes is at least 40% foam in the latest available mask is
 ignored when its confidence is below 0.5. Confident boxes are kept, so a real object lying in foam can
 still fire. Keep outlet pipes and other fixed objects out of the zone polygon: the model also calls a
 pipe mouth `floating_waste`.
 
-The JSON fields are listed in [data-contract.md](data-contract.md) (sections *Observation*, *Event
-types* and *Metrics*).
+See [data-contract.md](data-contract.md) for the shared fields. It does not yet describe all water
+colour states or events. Check clip status because encoding may continue after the post-event window.
 
 ## Demo on recorded video
 
-From 29/11/2026 the team tests and demos on recorded video, not a live webcam. Four 10-second test
+The demo uses four 10-second development clips. These
 clips (AI-generated) are in `data/gemini/`, with all regions set in `config.demo.gemini.yaml`:
 
 ```
 python run.py --config config.demo.gemini.yaml --duration 15
 ```
 
-Results per clip: [data/gemini/README.md](../data/gemini/README.md).
+See [measurement commands](verification.md) for the current evaluation scope.
 
 ## Set-up for a camera (demo tank)
 
@@ -80,6 +78,7 @@ analyzers:
     on_ratio: 0.15              # alarm when >= 15 % of the zone changed ...
     off_ratio: 0.05             # ... for confirm_frames frames; clears below 5 %
     confirm_frames: 3
+    confirm_s: 0.25             # or every frame (2+) >= on_ratio over 0.25 s; default null = frames only
     cooldown_s: 30              # at most one event per 30 s
 ```
 
@@ -103,7 +102,9 @@ foam_coverage:
   ref_saturated_brighter: 20    #     and >= 20 brighter
 ```
 
-Unknown analyzer names or option names stop the service at start-up with a clear error.
+Unknown names of enabled analyzers and their options stop the service at start-up with a clear error, and so do
+values that cannot work (negative times, `.nan`, `.inf`, text instead of a number, `enabled: "false"` in quotes).
+Unknown keys elsewhere (`stream`, `events`, a source, a zone, a tank) are ignored with a warning in the log.
 
 ### Water colour (`water_colour`)
 
@@ -114,14 +115,16 @@ water_colour:
   white_ref: [x0, y0, x1, y1]   # box (or polygon) on an 18 % grey card on the tank wall; remove = raw colour
   ref_L: 50                     # lightness the card is scaled to (50 = 18 % grey card)
   normalize_brightness: true    # also cancel brighter / dimmer light, not only its colour
-  keep_darkest: 0.4             # water = darkest 40 % of the non-foam pixels (glare and sky are brighter)
+  keep_darkest: 0.4             # upper lightness quantile after removing foam
+  drop_darkest: 0.03            # lower lightness quantile
   smooth_tau_s: 5
   confirm_s: 60                 # optional water_colour_change event (brown -> black...) after 60 s
   cooldown_s: 300
 ```
 
 `/observations` gets `water_colour`: `colour` (black / grey / brown / yellow / green / blue / red),
-`colour_vi`, `lab`, `chroma`, `hue_deg`, `hex`, `balanced` (true when the grey card was used).
+`colour_vi`, `lab`, `chroma`, `hue_deg`, `hex`, `balanced` (true when reference gains were used).
+Insufficient samples produce `no_water`. Missing, stale or time-reversed samples break pending colour confirmation.
 
 How it works: water pixels are the polygon minus foam, minus the brightest 60 % (glare, sky reflections) and
 the darkest 3 %. With `white_ref`, the colour of the light is removed with von Kries gains in linear RGB
@@ -131,11 +134,10 @@ when L >= 60; 100-200: green; 200-300: blue; else red). Thresholds were set on t
 brown, L 43, chroma 11, hue 80; clips 1, 3, 4: grey, chroma 3-5).
 
 On the test set (`python scripts/eval_water_colour.py`, 8 clips, labels by eye):
-- named colour right on 7/8 clips; the miss is the brown aeration tank (`g09`), measured grey: its water is
-  dark (L 37) with chroma 5.5, under the grey threshold of 7;
-- simulated light changes applied to the whole frame (warm, cool, green, x0.4, x1.8): with the wall as white
-  reference the colour moved by Delta E 0.2-0.4 and the name never changed; without it Delta E 7.5-11.8 and
-  the name stayed only 15-89 % of the time.
+- 7 of 8 names matched the accepted labels. On g09, brown water was named grey (chroma below 7).
+- Under five simulated whole-frame lighting changes, the unbalanced mean ΔE76 ranged from 7.5 to
+  11.7 and 15–83% of names stayed the same. With the wall reference these figures were 0.2–0.4
+  and 100%. This measures consistency with the original image, not accuracy against the labels.
 
 Limits: the AI clips have no grey card, so the wall stands in for it. Concrete is not neutral (warm in
 `g09`), so balancing on it also removes some of the water's own brown. The light test changes the whole
@@ -154,7 +156,7 @@ zones: `overflow: [{zone_id: floor, roi: ...}, {zone_id: drain, roi: ...}]` (eac
 ### Analysis rate (`analyze_fps`, `detect_fps`)
 
 The tank state changes over minutes, so the MVP analyses 1-2 frames per second (industry review, 30/11/2026).
-The video is still read, drawn and recorded at the camera rate; only the analysis is sparse.
+Reading, drawing and recording can continue between analyses. Overload can still drop frames.
 
 ```yaml
 stream:
@@ -166,24 +168,28 @@ stream:
 
 Both can be set per source too. Frames in between reuse the last camera transform, tracks and overlays.
 `/metrics` reports `frames_analysed` and `frames_detected` next to `frames_processed`.
+In asynchronous mode `frames_detected` counts submissions. A later submission can replace pending
+work. Worker failures contribute to `inference_errors`. A detector exception still produces an error
+observation, but independent tank analyzers and evidence collection can continue.
 
-Things that count in frames, not seconds, get slower in time at a low rate: `overflow.confirm_frames: 3` is
-1.5 s at 2 fps, and `foam_coverage.smooth_alpha` lags 12x longer at 2 fps than at 24 fps. Use
+Things that count in frames, not seconds, get slower in time at a low rate: `overflow.confirm_frames: 3` waits
+1 s after the first changed frame at 2 fps (`overflow.confirm_s: 0.25` confirms on the 2nd frame, 0.5 s),
+and `foam_coverage.smooth_alpha` lags 12x longer at 2 fps than at 24 fps. Use
 `smooth_tau_s` for the foam average.
 
-On the frozen test set (`testset/`, 8 clips) the foam MAE is the same at every frame, 2 fps and 1 fps
-(5.2 points) with `smooth_tau_s`; with `smooth_alpha: 0.3` it rose to 6.1 (2 fps) and 7.0 (1 fps). Running the
-4 demo clips at once on the laptop: frames dropped fell from 50-93 % (every frame) to 9-39 % with
-`analyze_fps: 2`, overflow still fired on both overflow clips, and the object clip gave 3 events (as before
-with the foam filter). The object model at 2 fps found none in that clip: keep `detect_fps` higher.
+With the ten-frame warm-up and time smoothing, the mean absolute foam errors on g05–g12
+were 5.6, 5.6 and 5.4 percentage points at full rate, 2 fps and 1 fps respectively (13 Dec).
+At 2 detector fps, development clip 4 produced no object events. Analysis and detection have
+separate schedules. See [measurement commands](verification.md).
 
 ## How it works
 
 **Foam coverage.** The tank surface is warped to a top-down rectangle (railings and sky are cut away).
-A pixel is foam if its colour matches a preset (`white`, `brown`, `grey`, `shadow`) or, after
-calibration, if it is at least `brighter_than_water` (40) grey levels brighter than the water. The
-water level is learnt at start-up (`first_frames`) or from a clean-tank photo: the median brightness of
-the pixels that do not look like white foam. Two local filters compare each pixel with its
+Without calibration the colour method uses HSV presets (`white`, `brown`, `grey`, `shadow`).
+With the default calibrated threshold of 40, a preset match must also be at least 20 grey levels
+above the water. A difference of 40 qualifies on its own. The baseline is estimated from valid
+water pixels outside white foam in the measurement area. When fewer than 10% remain, calibration
+uses the fifth brightness percentile of that area. Two local filters compare each pixel with its
 neighbourhood: brown/grey water between foam is dropped, dull grey-brown foam veins are added. The
 result is cleaned with open/close and smoothed. While calibrating, the status is `calibrating` and no
 % is reported.
@@ -197,64 +203,60 @@ barely brighter (about +15), so it does not count either. Use it when the tank i
 when foam is already there (no clean reference), keep `colour`.
 
 **Water polygon.** With `polygon` the 4-point `roi` only sets the perspective; the % is foam pixels
-inside the polygon (minus `exclude` boxes) over the pixels of that area.
+inside the polygon (minus `exclude` boxes) divided by the valid measured area. Warped borders and
+unknown reference pixels are excluded. Within each tank foam runs before water colour regardless
+of YAML order, so water colour can exclude the current foam mask.
 
 **Camera stabilisation.** ORB features on the still parts of the scene (`ignore` masks out the water)
-are matched against the first frame; a similarity transform (shift, rotation, scale) is fitted with
-RANSAC and the frame is warped back onto the first frame's grid before the detector, zone rules and
-analyzers see it. Matching is always against the first frame, so errors do not add up. If too few
-features match, the last good transform is kept (`lost_frames`). `/observations` gets
+are matched to a fixed reference. If the opening image lacks usable features, the stabiliser retries
+until it has an anchor. RANSAC fits a similarity transform from that anchor to the current image.
+The inverse warp returns the image to the anchor grid. Later failures keep the last good
+transform (`lost_frames`). `/observations` gets
 `camera: {shift_px, rotation_deg, inliers, lost_frames}`.
 
 **Overflow.** The empty check zone is learnt from the first frames. A pixel counts as changed when its
 grey level differs from that reference by more than `diff_thresh`. The alarm needs `confirm_frames`
-frames in a row above `on_ratio`, clears below `off_ratio` (hysteresis), and fires at most once per
-`cooldown_s`; a spill that starts during the cooldown is reported when the cooldown ends. The reference
-follows slow lighting drift only on unchanged pixels, so a slowly creeping spill is not absorbed.
+frames at or above `on_ratio`; frames between the two ratios keep the count, one below `off_ratio` resets it.
+With `confirm_s` a second path needs at least two consecutive high samples spanning the configured
+time, with gaps at most 2.5 s. The middle band breaks this timed streak. Frames with the same
+timestamp count as one sample. Decreasing timestamps restart the frame count, and so does a gap over 10 s.
+One frame on which the zone is hidden (camera moved) breaks both counts: the spill must be confirmed again from
+zero. At 2 fps this delays the alarm by the normal confirmation time, and a spill that ends sooner is missed.
+The analyzer excludes invalid warp borders.
+It reports an error below half visibility of the rasterised zone. A polygon entirely outside the frame
+has no rasterised pixels and can still return zero. Verify the zone on the camera image.
+At 2 fps the time rule can confirm 0.5 s earlier, but a person, shadow or light in two samples may
+also trigger it. It clears below `off_ratio`. A pending spill must still qualify when cooldown ends.
+In quiet periods only unchanged pixels are updated. Gradual changes below the pixel threshold may
+be absorbed into the background.
 
 ## Accuracy (what was measured)
 
-- 29 reference photos from the advisor, one tank ROI each (`scripts/foam_rois.json`):
-  mean absolute error **8.6 points** against a visual estimate (Gemini, T056); two visual estimates
-  of the same photos differ by 6.9 points. Run: `python scripts/foam_eval.py <dirs> --colors white
-  brown grey shadow --rois scripts/foam_rois.json --darker-than-local 10 --brighter-than-local 8`.
-- Pexels drone videos (moving camera, not a fair test): tank without foam 2 %, aeration tank 29 %
-  (by eye ~30 %).
-- Synthetic demo video: one `overflow` event per spill, evidence image + clip.
-- 158 tests (`pytest -q`), including three rounds of cross-tests by other AIs.
+See [commands and scope](verification.md) and the CV chapter for the dated measurements.
 
-- `foreign_object` with the stock YOLO on the sample video (person as stand-in class): 19 events in 35 s
-  (16 tracks), each with snapshot + clip; `/zones` and CSV export show the type. A track that leaves the
-  zone for more than `lost_timeout_s` and comes back fires again (one track fired 3 times), and ByteTrack
-  can give a new ID to the same person after an occlusion, so the count is per visit, not per object.
-
-- 4 AI-generated test clips (`data/gemini/`, details in its README). Visual estimates are Claude's, not
-  labels, and the reference thresholds were chosen on clips 1 and 2:
-
-  | Clip | Foam (method) | Overflow | Foreign objects |
-  |---|---|---|---|
-  | 1 brown foam | `reference`: 0 % on clean water (colour presets: 36 %), MAE 6.8 points | 1 correct (3.96 s), camera drift 53 px | 0 false |
-  | 2 aeration | `reference`: MAE 2.8 up to 5.4 s, about +16 later (cream scum band) | 0 | 0 |
-  | 3 overflow | `colour` (foam at start): 51–57 %, by eye ~55 % | 1 correct (4.71 s) | 0 |
-  | 4 objects | `colour`: 31–36 % | 0 | 3 of ~10 objects (bottle, bag, glove), 0 false; the bag fired twice |
-
-  The analyzers in the repo give the same numbers as the test scripts: mean difference 0.07–0.72 points
-  at 10 sample times per clip, same overflow events.
-
-Not verified yet: real (not generated) tank footage; the team's fine-tuned foreign-object model.
+- On 29 real photographs, MAE against visual estimates went from 11.1 to 7.3 percentage points
+  with surface refinement. These estimates are distinct from the seven hand-drawn masks.
+- On those seven masks from AI-generated clips, MAE went from 7.1 to 5.0 points and mean IoU
+  from 0.47 to 0.54. The mixed-label result above uses all 48 labels. Some evaluation examples
+  influenced development. Independent field validation is still needed.
+- On four AI-generated development clips, only clips 1 and 3 triggered overflow. Their first alerts
+  occurred at 3.96 and 4.71 s at full rate, and 4.38 and 5.38 s at 2 fps.
+- On development clip 4 the river model plus foam filter produced three events for two distinct
+  objects. Full-rate evaluation on g05–g12 produced two false events (g05, g08) and had no
+  positive objects from which to estimate recall.
+- 487 tests collected, including three opt-in clip tests.
 
 ## Known limits
 
-- The camera should be fixed. Small drift and shake are handled by `stabilize` (53 px drift in clip 1);
-  a camera that pans to another view is not (on a drone video the ROI slid onto concrete and read 73 %).
+- The camera should be fixed. A pan can move the region off the water.
 - `method: reference` needs a foam-free tank in the first frames (or a clean-tank photo) and steady
   light; a lighting change means calibrating again.
-- Running several sources with YOLO on one CPU drops frames (50–93 % on the 4 demo clips at once);
-  overflow and foam still gave the results above, but run one clip at a time for a smooth video.
+- Running several sources with YOLO on one CPU can drop frames. The seven runs reported on
+  13 Dec exceeded the 20% target on two sources by median drop rate. Measure on the target host.
 - Calibrate on a calm tank. Dull or brown foam present at calibration is taken as water.
 - After calibration, a uniform lighting jump (sun comes out) reads as foam: calibrate again
-  (restart). Without calibration, water brighter than V=200 cannot be told from foam.
+  (restart). Without calibration, bright water can resemble foam.
 - Hard cases on the photos: golden bubble foam (`sh-bot-nau-vang-09`), grey-brown foam the colour of
-  the water (`SH-bot-den-xam-05`), sun glare (`SH-bot-nau-ben`). These need a segmentation model trained
-  on hand-labelled masks.
-- Overflow treats a slow, uniform brightening of the whole zone as lighting drift.
+  the water (`SH-bot-den-xam-05`), sun glare (`SH-bot-nau-ben`). Independent masks would help
+  evaluate segmentation alternatives.
+- A gradual light change can be absorbed by the reference. A sudden change may trigger an alert.

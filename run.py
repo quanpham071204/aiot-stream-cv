@@ -26,13 +26,52 @@ from aiot.stabilize import build_stabilizer
 from aiot.stream import StreamSource
 from aiot.vision import Tracker
 
+KNOWN = {
+    "stream": {"buffer_size", "reconnect_initial_s", "reconnect_max_s", "stale_after_s", "offline_grace_s",
+               "analyze_fps", "detect_fps", "analyze_warmup_frames"},
+    "model": {"enabled", "weights", "classes", "conf", "imgsz", "device", "async"},
+    "events": {"dir", "clip", "clip_pre_s", "clip_post_s", "retention_days", "max_evidence_mb", "cleanup_interval_s"},
+    "api": {"host", "port"},
+}
+KNOWN_SOURCE = {"id", "uri", "name", "loop", "realtime", "zones", "analyzers", "tanks", "stabilize", "analyze_fps",
+                "detect_fps", "analyze_warmup_frames"}
+KNOWN_TANK = {"id", "name", "analyzers"}
+KNOWN_ZONE = {"id", "name", "polygon", "min_dwell_s", "lost_timeout_s", "classes", "event_type", "foam_max",
+              "foam_below_conf", "tank_id"}
+
+
+def _warn_unknown(cfg: dict) -> None:
+    """A misspelt key ("analysers") would silently switch monitoring off or fall back to a default."""
+    def check(where, block, known):
+        for key in sorted(map(str, set(block or {}) - known)):
+            logging.getLogger("run").warning("config: unknown key %s.%s is ignored", where, key)
+    check("config", cfg, {*KNOWN, "sources"})
+    for name, known in KNOWN.items():
+        check(name, cfg.get(name), known)
+    for s in cfg["sources"]:
+        check(f"source {s.get('id')}", s, KNOWN_SOURCE)
+        for z in s.get("zones", []):
+            check(f"zone {z.get('id')}", z, KNOWN_ZONE)
+        for i, tank in enumerate(s.get("tanks") or []):
+            if isinstance(tank, dict):        # anything else is refused by build_analyzers
+                check(f"source {s.get('id')} tank {tank.get('id', i)}", tank, KNOWN_TANK)
+
 
 def build(cfg: dict) -> tuple[dict[str, SourcePipeline], EventStore]:
     st, m, ev = cfg.get("stream", {}), cfg.get("model", {}), cfg.get("events", {})
     store = EventStore(ev.get("dir", "output"), retention_days=ev.get("retention_days"),
                        max_evidence_mb=ev.get("max_evidence_mb"))
     pipelines = {}
+    _warn_unknown(cfg)
     for s in cfg["sources"]:
+        if not isinstance(s["id"], str) or not s["id"].strip():
+            raise ValueError(f"sources: id must be a non-empty text, got {s['id']!r} (put numbers in quotes)")
+        zone_ids = [z["id"] for z in s.get("zones", [])]
+        if len(set(zone_ids)) != len(zone_ids):
+            raise ValueError(f"source {s['id']!r}: duplicate zone id in {zone_ids}")
+        if s["id"] in pipelines:
+            raise ValueError(f"sources: duplicate id {s['id']!r}")
+        warmup = s.get("analyze_warmup_frames", st.get("analyze_warmup_frames", 10))
         source = StreamSource(
             s["id"], s["uri"],
             buffer_size=st.get("buffer_size", 4),
@@ -41,6 +80,7 @@ def build(cfg: dict) -> tuple[dict[str, SourcePipeline], EventStore]:
             stale_after_s=st.get("stale_after_s", 3.0),
             loop=s.get("loop", False),
             realtime=s.get("realtime", True),
+            keep_first=warmup,
         )
         if not m.get("enabled", True):
             tracker = NullTracker()
@@ -64,8 +104,7 @@ def build(cfg: dict) -> tuple[dict[str, SourcePipeline], EventStore]:
                                             stabilizer=build_stabilizer(s.get("stabilize")),
                                             analyze_fps=s.get("analyze_fps", st.get("analyze_fps")),
                                             detect_fps=s.get("detect_fps", st.get("detect_fps")),
-                                            analyze_warmup_frames=s.get("analyze_warmup_frames",
-                                                                        st.get("analyze_warmup_frames", 10)))
+                                            analyze_warmup_frames=warmup)
     return pipelines, store
 
 
@@ -95,14 +134,14 @@ def main() -> None:
     for p in pipelines.values():
         p.start()
 
-    last_cleanup = 0.0
-    t_start = last_report = time.time()
+    last_cleanup = -math.inf
+    t_start = last_report = time.monotonic()      # the wall clock can jump
     try:
         while True:
-            now = time.time()
+            now = time.monotonic()
             if now - last_cleanup >= cleanup_interval:
                 try:
-                    removed = store.cleanup(now)
+                    removed = store.cleanup()
                     if removed:
                         log.info("expired %d evidence files", removed)
                 except OSError:
@@ -129,14 +168,23 @@ def main() -> None:
         pass
     finally:
         for p in pipelines.values():
-            p.stop()
-            if isinstance(p.tracker, AsyncTracker):
-                p.tracker.stop()
+            try:
+                p.stop()
+                if isinstance(p.tracker, AsyncTracker):
+                    p.tracker.stop()
+            except Exception:  # noqa: BLE001 - still stop the others and save their events
+                log.exception("could not stop %s cleanly", p.source.source_id)
+        store.retry_unsaved(force=True)         # last chance for events the disk refused earlier
+        if store.unsaved or store.lost:
+            log.error("%d events could not be written, %d were dropped earlier", store.unsaved, store.lost)
         if server:
             server.shutdown()
         cv2.destroyAllWindows()
         metrics = [p.metrics() for p in pipelines.values()]
-        (store.dir / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            (store.dir / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:
+            log.exception("metrics.json not written")
         for m in metrics:
             log.info("METRICS %s", json.dumps(m))
         log.info("stopped; events in %s, metrics in %s", store.path, store.dir / "metrics.json")

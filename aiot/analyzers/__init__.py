@@ -75,6 +75,13 @@ def registry() -> dict[str, type[Analyzer]]:
     return {cls.name: cls for cls in (FoamCoverage, Overflow, WaterColour)}
 
 
+def _enabled(opts: dict, where: str, name: str) -> bool:
+    on = opts.pop("enabled", True)
+    if not isinstance(on, bool):       # the text "false" would count as true
+        raise ValueError(f"{where}: {name}.enabled must be true or false, got {on!r}")
+    return on
+
+
 LIST_ANALYZERS = {"overflow"}   # analyzers that may be configured as a list of zones
 
 
@@ -99,15 +106,18 @@ def build_analyzers(cfg: Optional[dict], tanks: Optional[list] = None) -> list[A
                 if len(set(ids)) != len(ids):
                     raise ValueError(f"{where}: duplicate {name} zone_id in {ids}")
                 for z in zones:
-                    if z.pop("enabled", True):
+                    if _enabled(z, where, name):
                         a = known[name](**z)
                         a.zone_key = z["zone_id"]
                         out.append(a)
                 continue
             opts = dict(opts or {})
-            if not opts.pop("enabled", True):
+            if not _enabled(opts, where, name):
                 continue
             out.append(known[name](**opts))
+        # Resolve the mask dependency within each tank, regardless of YAML key order.
+        if any(a.name == "foam_coverage" for a in out):
+            out.sort(key=lambda a: a.name == "water_colour")
         return out
 
     out = build(cfg, "analyzers")

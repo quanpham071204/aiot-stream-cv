@@ -7,7 +7,7 @@ Khóa ngày 30/11/2026, theo góp ý của đại diện industry:
 
 ## Quy tắc
 
-1. Mỗi video chỉ được nằm ở **một** phía. `dev` là các clip đã dùng để chọn ngưỡng; `test` là các clip chưa từng dùng để chỉnh gì.
+1. Mỗi video chỉ được nằm ở **một** phía. `dev` là các clip đã dùng để chọn ngưỡng; `test` là các clip không dùng để chọn **giá trị ngưỡng** (xem mục Lịch sử sử dụng tập test).
 2. **Không chỉnh ngưỡng dựa trên kết quả test.** Nếu cần chỉnh, chỉnh trên clip dev, rồi chạy lại test đúng một lần để báo cáo.
 3. Không xóa hay đổi clip đã có trong `test`. Có video mới (ví dụ video bể thật thầy gửi) thì **thêm** một mục mới, ghi ngày thêm vào. Mỗi video là một mục, không cắt một video ra hai phía.
 4. Mỗi kết quả báo cáo phải ghi: ngày khóa tập test (`frozen`), `analyze_fps`, model và ngưỡng.
@@ -33,6 +33,15 @@ Cả 8 clip đều không có vật lạ và không tràn, nên phần vật l�
 
 **Nhãn:** `foam_pct` là % bọt Claude ước lượng bằng mắt tại 6 mốc mỗi clip (`source: claude_eye`), là nhãn tạm. Mốc nào có mặt nạ trong `labels/` thì script dùng mặt nạ (nhãn chuẩn). Hiện có mặt nạ ở mốc 6.5 s của g05–g11.
 
+## Lịch sử sử dụng tập test
+
+Tập test không còn mù hoàn toàn. Khi báo cáo phải nói rõ ba điều sau:
+- **29/11, trước khi khóa:** báo sai vật lạ ở các clip này dẫn tới việc cắt miệng ống khỏi vùng của g05 và thêm bộ lọc bọt.
+- **2/12:** vẽ lại viền mặt bể của g08–g11.
+- **2/12 (T053–T055):** ngưỡng tinh chỉnh bọt chọn trên ảnh dev, nhưng việc nhận hay loại từng phiên bản dựa trên IoU của 7 mặt nạ test. Hai phiên bản bị loại vì IoU của g08 giảm từ 0,82 xuống 0,62.
+
+Vì vậy kết quả trên tập này hơi lạc quan. Số sạch cần video mới.
+
 ## Chạy đánh giá
 
 Chạy từ thư mục `aiot-stream-cv/`:
@@ -46,7 +55,7 @@ python scripts/eval_testset.py --analyze-fps 2 --model models/rac-noi/rac-noi_n6
 - Kết quả ghi vào `output/eval/ket_qua.md` và `ket_qua.json` (đổi thư mục bằng `--out`).
 - Mỗi clip chạy qua đúng `SourcePipeline` như `run.py`: cùng bộ khử rung, analyzer, luật vùng và logic `analyze_fps`.
 - Giá trị được chấm tại mỗi mốc là kết quả phân tích gần nhất **trước hoặc tại** mốc đó, tức là con số dashboard đang hiện lúc ấy.
-- Chỉ số: MAE và sai lớn nhất của % bọt (điểm %), IoU vùng bọt (khi có mask), số sự kiện tràn đúng/sai/sót (sai lệch thời gian cho phép 2 s), số sự kiện vật lạ so với số vật thật.
+- Sai số bọt tính bằng điểm phần trăm. IoU chỉ tính ở mốc có mặt nạ. Dung sai ±2 giây chỉ áp dụng cho tràn tại vùng đã cấu hình. Với vật lạ, công cụ đếm sự kiện và lưu thời điểm. Nhiều sự kiện có thể ứng với cùng một vật.
 
 Kết quả ngày 30/11/2026 (nhãn tạm, xem trên):
 
@@ -57,7 +66,10 @@ Kết quả ngày 30/11/2026 (nhãn tạm, xem trên):
 | `--analyze-fps 1` | 5,2 điểm | 19/240 khung |
 | `--analyze-fps 2` + model vật lạ (model chạy mọi khung) | 5,2 điểm; 1 sự kiện vật lạ sai | Sự kiện sai ở `g05`: cụm bọt trào từ ống (đã biết từ trước) |
 
-Theo từng clip (mọi khung): g05 2,6; g06 5,6; g07 12,7; g08 2,8; g09 7,9; g10 8,6; g11 1,6; g12 0,1.
+**Đo lại ngày 13/12/2026** (tinh chỉnh bọt bật, 7 mặt nạ tay, đã bỏ viền đen): 5,6 điểm với mọi khung, 5,6 ở 2 fps, 5,4 ở 1 fps. Tắt tinh chỉnh: 5,2. Vật lạ: 2 sự kiện sai (g05, g08), không có vật thật nào để tính recall.
+
+MAE chung dùng 48 mốc gồm 7 mặt nạ vẽ tay và 41 ước lượng bằng mắt. Hai báo sai vật lạ ở trên là kết quả chạy mọi khung. Xem [lệnh đo và giới hạn](../docs/verification.md).
+Theo từng clip ngày 30/11 (mọi khung): g05 2,6; g06 5,6; g07 12,7; g08 2,8; g09 7,9; g10 8,6; g11 1,6; g12 0,1.
 
 ### Màu nước
 
@@ -74,6 +86,7 @@ Kết quả ngày 30/11/2026:
   - Có cân bằng theo thành bể: màu lệch ΔE 0,2–0,4 và giữ nguyên tên màu 100 %.
   - Không cân bằng: lệch ΔE 7,5–11,8, tên màu chỉ giữ được 15–89 %.
 
+Ngày 13/12/2026, khi không cân bằng, ΔE76 là 7,5–11,7 và tỷ lệ giữ tên là 15–83 %. Tỷ lệ giữ tên so với ảnh gốc khác với tỷ lệ gọi đúng tên so với nhãn.
 ## Chuẩn vẽ nhãn bọt (từ 2/12/2026)
 
 Bảy mặt nạ Quân vẽ tay ở giây 6.5 (`labels/<clip>/6.5.png`, clip g05–g11) là **mẫu chuẩn** của project. Mọi nhãn bọt về sau, như thêm khung hình hay video bể thật, phải vẽ theo đúng cách này và so lại với 7 mẫu trước khi dùng. Ảnh minh họa: `docs/report/figures/handmask_compare.jpg`.

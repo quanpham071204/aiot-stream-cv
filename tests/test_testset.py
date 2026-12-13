@@ -55,7 +55,8 @@ def test_split_by_source_never_leaks_and_drops_augmented_test_copies():
 def test_split_is_stable_when_new_sources_arrive():
     old = split_files([f"v{i}_f1.jpg" for i in range(50)], 0.2)
     new = split_files([f"v{i}_f1.jpg" for i in range(80)], 0.2)
-    assert set(old["test"]) <= set(new["test"]) and split_of("v3", 0.2) == split_of("v3", 0.2)
+    for part in ("train", "val", "test"):
+        assert set(old[part]) <= set(new[part])
     with pytest.raises(ValueError):
         split_of("x", 0.6, 0.5)
 

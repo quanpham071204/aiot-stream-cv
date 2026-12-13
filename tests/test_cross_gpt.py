@@ -256,7 +256,7 @@ def test_async_tracker_stop_during_inference_joins_worker_and_discards_pending(a
 def test_async_tracker_expires_cached_results_and_recovers_after_new_result(async_factory, monkeypatch):
     # Replace only this module's clock; do not alter the process-wide time module.
     clock = [1000.0]
-    monkeypatch.setattr(async_module, "time", SimpleNamespace(time=lambda: clock[0]))
+    monkeypatch.setattr(async_module, "time", SimpleNamespace(time=lambda: clock[0], monotonic=lambda: clock[0]))
     tracker = GatedTracker(block_on=2)
     wrapper = async_factory(tracker, max_age_s=1)
     wrapper.update(frame(7))

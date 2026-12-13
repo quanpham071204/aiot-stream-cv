@@ -122,6 +122,102 @@ def test_overflow_ignores_single_frame_flicker():
         assert feed(ov, spill() if t % 2 else frame(), t) == []
 
 
+def test_overflow_confirm_s_fires_on_second_slow_frame():
+    # 2 fps analysis: 3 frames would wait 1 s; 2 frames 0.5 s apart already cover confirm_s = 0.25 s
+    ov = Overflow(ROI, learn_frames=1, confirm_frames=3, confirm_s=0.25)
+    feed(ov, frame(), 0)
+    assert feed(ov, spill(), 1.0) == []                         # one frame is never enough
+    assert len(feed(ov, spill(), 1.5)) == 1
+
+
+def test_overflow_confirm_s_does_not_change_fast_rate():
+    # 24 fps: 2 frames span 0.04 s < confirm_s, so the 3-frame rule still decides
+    ov = Overflow(ROI, learn_frames=1, confirm_frames=3, confirm_s=0.25)
+    feed(ov, frame(), 0)
+    assert feed(ov, spill(), 1.0, 2, dt=1 / 24) == []
+    assert len(feed(ov, spill(), 1.0 + 2 / 24)) == 1
+
+
+def test_overflow_confirm_s_none_keeps_frame_count_only():
+    ov = Overflow(ROI, learn_frames=1, confirm_frames=3, confirm_s=None)
+    feed(ov, frame(), 0)
+    assert feed(ov, spill(), 1.0, 2, dt=0.5) == []
+    assert len(feed(ov, spill(), 2.0)) == 1
+
+
+def test_overflow_confirm_s_restarts_after_quiet_frame():
+    ov = Overflow(ROI, learn_frames=1, confirm_frames=3, confirm_s=0.25)
+    feed(ov, frame(), 0)
+    feed(ov, spill(), 1.0)
+    feed(ov, frame(), 1.5)                                      # quiet: streak and its start time reset
+    assert feed(ov, spill(), 2.0) == []
+    assert len(feed(ov, spill(), 2.5)) == 1
+
+
+@pytest.mark.parametrize("bad", [-1, float("nan"), float("inf"), False, True])
+def test_overflow_confirm_s_rejects_bad_values(bad):
+    with pytest.raises(ValueError):
+        Overflow(ROI, confirm_s=bad)
+
+
+def overflow_alarms(percents, dt, confirm_s, start=1.0):
+    """Feed frames where exactly p % of the zone changed; return the alarm times."""
+    ov = Overflow([[0, 0], [99, 0], [99, 99], [0, 99]], learn_frames=1, blur_px=1, confirm_s=confirm_s)
+    ov.process(np.zeros((100, 100, 3), np.uint8), 0)
+    out = []
+    for i, p in enumerate(percents):
+        f = np.zeros((100, 100, 3), np.uint8)
+        f[:p] = 200
+        if ov.process(f, start + i * dt).events:
+            out.append(round(start + i * dt, 3))
+    return out
+
+
+@pytest.mark.parametrize("percents", [
+    [20] + [10] * 8 + [20, 0],        # two separate noisy frames, hysteresis band in between
+    [20, 20] + [10] * 5 + [0],        # must not fire on a frame that is itself below on_ratio
+    [15] + [5] * 5 + [15, 0],
+])
+def test_overflow_confirm_s_needs_consecutive_high_frames(percents):
+    assert overflow_alarms(percents, 1 / 24, None) == []
+    assert overflow_alarms(percents, 1 / 24, 0.25) == []
+
+
+def test_overflow_confirm_s_never_changes_24_fps_results():
+    rng = np.random.default_rng(0)
+    for _ in range(200):
+        percents = rng.choice([0, 4, 10, 14, 15, 20, 40], size=40).tolist()
+        assert overflow_alarms(percents, 1 / 24, 0.25) == overflow_alarms(percents, 1 / 24, None), percents
+
+
+@pytest.mark.parametrize("dt, fired", [(0.25, [1.25]), (0.24, [1.48])])
+def test_overflow_confirm_s_boundary(dt, fired):
+    assert overflow_alarms([20, 20, 20], dt, 0.25) == fired     # 0.24 s: falls back to 3 frames
+
+
+@pytest.mark.parametrize("t_back", [61.0, 0.5])
+def test_overflow_confirm_s_restarts_after_signal_gap_or_clock_jump(t_back):
+    ov = Overflow(ROI, learn_frames=1, confirm_frames=3, confirm_s=0.25)
+    feed(ov, frame(), 0)
+    assert feed(ov, spill(), 1.0) == []
+    assert feed(ov, spill(), t_back) == []                      # one frame on each side proves nothing
+    assert len(feed(ov, spill(), t_back + 0.5)) == 1
+
+
+def test_overflow_confirm_s_start_time_is_not_reused_after_reset():
+    ov = Overflow(ROI, learn_frames=1, confirm_frames=3, confirm_s=0.25)
+    feed(ov, frame(), 0)
+    feed(ov, spill(), 1.0)
+    feed(ov, frame(), 1.5)
+    assert feed(ov, spill(), 2.0, 2, dt=1 / 24) == []
+
+
+def test_overflow_short_noise_does_not_hide_a_later_spill_behind_the_cooldown():
+    quiet = [0] * 15
+    fired = overflow_alarms([20] + [10] * 8 + [20] + quiet + [40] * 24, 1 / 24, 0.25)
+    assert fired == [round(1 + 27 / 24, 3)]                     # 3rd frame of the real spill
+
+
 # --- async tracker -----------------------------------------------------------------------------------------------
 class SlowTracker:
     def __init__(self, delay):

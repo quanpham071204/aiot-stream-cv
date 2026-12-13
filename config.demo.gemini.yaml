@@ -33,6 +33,7 @@ sources:
         zone_id: wall_top
         roi: [[1030, 120], [1110, 120], [1170, 250], [1090, 250]]
         cooldown_s: 30
+        confirm_s: 0.25           # at analyze_fps 2: confirm on the 2nd frame (0.5 s), not the 3rd
 
   - id: gemini2_be_suc_khi       # aeration tank: calm, then rings of white foam, then churned water (~6 s)
     uri: data/gemini/2_be_suc_khi.mp4
@@ -66,6 +67,7 @@ sources:
         zone_id: wall_right
         roi: [[930, 150], [1130, 245], [1130, 300], [930, 205]]
         cooldown_s: 30
+        confirm_s: 0.25
 
   - id: gemini3_tran_be          # tank full of foam from the start; water spills over the rim (~3.6 s) to the floor
     uri: data/gemini/3_tran_be.mp4
@@ -101,6 +103,7 @@ sources:
         zone_id: floor
         roi: [[905, 430], [1050, 430], [1050, 610], [860, 640]]
         cooldown_s: 30
+        confirm_s: 0.25
 
   - id: gemini4_vat_la           # outfall pipe pours bottles, cups, bags, a glove into a foamy tank (1.8-8 s)
     uri: data/gemini/4_vat_la.mp4
@@ -133,6 +136,7 @@ sources:
         zone_id: wall_left
         roi: [[20, 130], [170, 130], [170, 300], [20, 300]]
         cooldown_s: 30
+        confirm_s: 0.25
 
 model:
   enabled: true

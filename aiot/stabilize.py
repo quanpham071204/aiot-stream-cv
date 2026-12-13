@@ -14,10 +14,13 @@ transform is kept and ``lost`` is counted.
 """
 from __future__ import annotations
 
+import logging
 from typing import Optional, Sequence
 
 import cv2
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 
 class Stabilizer:
@@ -45,6 +48,9 @@ class Stabilizer:
     def reset(self) -> None:
         self._shape, self._k0, self._d0, self.h, self.inliers = None, None, None, np.eye(3), 0
 
+    def _has_anchor(self) -> bool:
+        return self._d0 is not None and len(self._k0) >= self.min_matches
+
     def _still_mask(self, shape: tuple) -> np.ndarray:
         m = np.full(shape[:2], 255, np.uint8)
         if self.ignore:
@@ -62,18 +68,25 @@ class Stabilizer:
             self._mask = self._still_mask(gray.shape)
             self._k0, self._d0 = self._orb.detectAndCompute(gray, self._mask)
             return self.h
+        # A blank start has no usable anchor. Never replace an established anchor on a bad match.
+        if not self._has_anchor():
+            self._k0, self._d0 = self._orb.detectAndCompute(gray, self._mask)
+            self.lost += 1                     # also when the anchor is found: it was not the first frame
+            if self._has_anchor():
+                log.warning("reference frame chosen late: the camera may have moved since the first frame, "
+                            "check that the polygons still match the picture")
+            return self.h
         h = None
-        if self._d0 is not None and len(self._k0) >= self.min_matches:
-            # look for features where the still parts are now (mask moved with the last transform)
-            m1 = cv2.warpPerspective(self._mask, self.h, gray.shape[::-1], flags=cv2.INTER_NEAREST)
-            k1, d1 = self._orb.detectAndCompute(gray, m1)
-            ms = self._bf.match(self._d0, d1) if d1 is not None else []
-            if len(ms) >= self.min_matches:
-                a, ok = cv2.estimateAffinePartial2D(np.float32([self._k0[m.queryIdx].pt for m in ms]),
-                                                    np.float32([k1[m.trainIdx].pt for m in ms]),
-                                                    method=cv2.RANSAC, ransacReprojThreshold=self.ransac_px)
-                if a is not None and int(ok.sum()) >= self.min_inliers:
-                    h, self.inliers = np.vstack([a, [0, 0, 1]]), int(ok.sum())
+        # look for features where the still parts are now (mask moved with the last transform)
+        m1 = cv2.warpPerspective(self._mask, self.h, gray.shape[::-1], flags=cv2.INTER_NEAREST)
+        k1, d1 = self._orb.detectAndCompute(gray, m1)
+        ms = self._bf.match(self._d0, d1) if d1 is not None else []
+        if len(ms) >= self.min_matches:
+            a, ok = cv2.estimateAffinePartial2D(np.float32([self._k0[m.queryIdx].pt for m in ms]),
+                                                np.float32([k1[m.trainIdx].pt for m in ms]),
+                                                method=cv2.RANSAC, ransacReprojThreshold=self.ransac_px)
+            if a is not None and int(ok.sum()) >= self.min_inliers:
+                h, self.inliers = np.vstack([a, [0, 0, 1]]), int(ok.sum())
         if h is None:
             self.lost += 1
             self.inliers = 0

@@ -177,7 +177,7 @@ def evaluate(clip: dict, args, out: Path) -> dict:
 
     res = {"id": cid, "method": (fc_cfg or {}).get("method"), "rows": rows,
            "foam_mae": round(mean(errs), 1) if errs else None, "foam_max_err": round(max(errs), 1) if errs else None,
-           "foam_iou": round(mean(ious), 3) if ious else None,
+           "foam_iou": mean(ious) if ious else None,
            "labels": sorted({r["label"] for r in rows if r["label"]}),
            "frames": p.frames_processed, "frames_analysed": p.frames_analysed,
            "analyzer_ms_p50": {k: round(percentile(list(v), 50) or 0, 1) for k, v in p._analyzer_ms.items()},

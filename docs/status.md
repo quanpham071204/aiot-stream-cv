@@ -1,13 +1,15 @@
 # Implementation status
 
-Updated 2026-11-19. This repository contains application code and operating documentation.
-Automated test suites, evaluation tools and detailed validation artifacts have been removed from
-this distribution to keep it focused on running the application.
+Updated 2026-12-13. This worktree contains tests and evaluation tools.
+See [reproduction commands](verification.md) for the 484 default tests and three opt-in tests.
+The demo uses four AI-generated development clips and the river model
+`models/rac-noi/rac-noi_n640.pt`. Consult `config.demo.gemini.yaml` for the active weights and
+the CV chapter for current results. Earlier model and clip README measurements describe older runs.
 
 ## Available features
 
 - Webcam, RTSP/HTTP and video-file ingestion with bounded buffers, reconnect and source health.
-- Pretrained YOLOv8n + ByteTrack person tracking.
+- Configurable YOLOv8 and ByteTrack detection, plus foam, overflow and water colour analyzers.
 - Restricted-zone dwell rules and duplicate suppression, including re-entry after long frame gaps.
 - Annotated JPEG evidence and pre/post-event clips; FFmpeg H.264 with a download fallback.
 - Persistent JSONL history, camera/type/time filters, pagination and CSV/JSON export.

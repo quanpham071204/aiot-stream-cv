@@ -44,6 +44,7 @@ sources:
         on_ratio: 0.15
         off_ratio: 0.05
         confirm_frames: 3
+        confirm_s: 0.25           # or every frame (2+) >= on_ratio over 0.25 s (slow analyze_fps)
         cooldown_s: 30
 
 model:

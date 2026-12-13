@@ -16,6 +16,9 @@ from typing import Callable, Optional
 import cv2
 import numpy as np
 
+from .checks import number
+from .timeutil import now
+
 log = logging.getLogger(__name__)
 
 
@@ -34,6 +37,7 @@ class FramePacket:
     measured_at: float  # capture time (epoch s); cameras give no trusted clock, so this is grab time
     received_at: float  # time the ingest thread pushed it to the buffer
     frame: np.ndarray
+    keep: bool = False   # learning frame: never dropped from the buffer
     quality: str = "ok"
 
 
@@ -48,6 +52,8 @@ def default_open(uri):
 
 
 class StreamSource:
+    MAX_LATE_S = 2.0       # a video file further behind than this does not rush to catch up
+
     def __init__(
         self,
         source_id: str,
@@ -60,19 +66,29 @@ class StreamSource:
         loop: bool = False,
         realtime: bool = True,
         open_fn: Optional[Callable] = None,
+        keep_first: int = 0,
     ):
+        # keep_first: the first N frames are never dropped, so references learnt at start-up (foam, overflow) come
+        # from the first moments of the video even when the computer is too busy to keep up
+        self.keep_first = number("analyze_warmup_frames", keep_first, whole=True)
         self.source_id = source_id
         uri = str(uri)
         self.uri = int(uri) if uri.isdigit() else uri
         self.is_file = isinstance(self.uri, str) and "://" not in self.uri
-        self.reconnect_initial_s = reconnect_initial_s
-        self.reconnect_max_s = reconnect_max_s
-        self.stale_after_s = stale_after_s
+        self.reconnect_initial_s = number("stream.reconnect_initial_s", reconnect_initial_s)
+        self.reconnect_max_s = number("stream.reconnect_max_s", reconnect_max_s)
+        self.stale_after_s = number("stream.stale_after_s", stale_after_s)
         self.loop = loop
         self.realtime = realtime
         self._open_fn = open_fn or default_open
 
-        self._buf: deque[FramePacket] = deque(maxlen=max(1, buffer_size))
+        # health, pacing and fps use the monotonic clock: the wall clock can be set back or forward at any time
+        self._last_frame_mono: Optional[float] = None
+        self.buffer_size = max(1, number("stream.buffer_size", buffer_size, whole=True))
+        self._buf: deque[FramePacket] = deque()
+        self._keep_left = self.keep_first          # learning frames still to come
+        self._shape: Optional[tuple] = None
+        self._resume_at = 0.0                      # looping file: when the first frame of the next round is due
         self._cond = threading.Condition()
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -108,8 +124,7 @@ class StreamSource:
             return self._buf.popleft() if self._buf else None
 
     def health(self) -> dict:
-        now = time.time()
-        age = None if self.last_frame_at is None else now - self.last_frame_at
+        age = None if self._last_frame_mono is None else time.monotonic() - self._last_frame_mono
         healthy = self.state == State.RUNNING and age is not None and age <= self.stale_after_s
         return {
             "source_id": self.source_id,
@@ -130,17 +145,20 @@ class StreamSource:
         backoff = self.reconnect_initial_s
         while not self._stop.is_set():
             cap = self._open()
+            if self._stop.is_set():        # stopped while the camera was being opened
+                if cap is not None:
+                    self._release(cap)
+                break
             if cap is not None:
-                self.state = State.RUNNING
                 ended, got_frames = self._pump(cap)
-                cap.release()
+                self._release(cap)
                 if self._stop.is_set():
                     break
                 if got_frames:
                     backoff = self.reconnect_initial_s
-                if ended:
-                    if self.loop:
-                        continue
+                if ended and self.loop and got_frames:
+                    continue
+                if ended and not self.loop:   # a looping file that gives no frame at all backs off below
                     self.state = State.ENDED
                     with self._cond:
                         self._cond.notify_all()
@@ -153,53 +171,91 @@ class StreamSource:
             backoff = min(backoff * 2, self.reconnect_max_s)
 
     def _open(self):
+        cap = None
         try:
             cap = self._open_fn(self.uri)
+            if cap is not None and cap.isOpened():
+                return cap
+            self.last_error = "open failed"
         except Exception as e:  # noqa: BLE001 - any backend error means "not connected"
             self.last_error = f"open error: {e}"
-            return None
-        if cap is None or not cap.isOpened():
-            if cap is not None:
-                cap.release()
-            self.last_error = "open failed"
-            return None
-        return cap
+        if cap is not None:
+            self._release(cap)
+        return None
+
+    def _release(self, cap) -> None:
+        try:
+            cap.release()
+        except Exception:  # noqa: BLE001 - a broken backend must not end the ingest thread
+            log.exception("[%s] capture release failed", self.source_id)
+
+    def _declared_frames(self, cap) -> int:
+        """Frame count written in a video file's header, 0 when unknown (or not a file)."""
+        if not self.is_file:
+            return 0
+        try:
+            return max(0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+        except Exception:  # noqa: BLE001 - only used for a warning
+            return 0
 
     def _pump(self, cap) -> tuple[bool, bool]:
         """Read until failure. Returns (end_of_file, received_any_frame)."""
-        period = 0.0
-        if self.is_file and self.realtime:
-            fps = cap.get(cv2.CAP_PROP_FPS) or 0
-            period = 1.0 / fps if fps > 0 else 0.0
-        t0 = time.time()
+        t0 = max(time.monotonic(), self._resume_at)
         n = 0
+        period = None
+        total = self._declared_frames(cap)
         while not self._stop.is_set():
-            ok, frame = cap.read()
-            if not ok or frame is None:
+            error = "read failed"
+            try:
+                if period is None:
+                    fps = (cap.get(cv2.CAP_PROP_FPS) or 0) if self.is_file and self.realtime else 0
+                    period = 1.0 / fps if fps > 0 else 0.0
+                ok, frame = cap.read()
+            except Exception as e:  # noqa: BLE001 - a decoder fault is a failed read, not the end of the thread
+                ok, frame, error = False, None, f"read error: {e}"
+                log.exception("[%s] capture read failed", self.source_id)
+                self.last_error = error
+            if not ok or frame is None or not np.size(frame):
                 if self.is_file:
+                    if n < total * 0.98 - 2 and error == "read failed":   # a decoder exception has its own message
+                        self.last_error = f"file ended early: {n} of {total} frames"
+                        log.warning("[%s] %s", self.source_id, self.last_error)
+                    if period:
+                        self._resume_at = t0 + n * period
                     return True, n > 0
-                self.last_error = "read failed"
+                self.last_error = error
                 return False, n > 0
             if period:
-                wait = t0 + n * period - time.time()
+                wait = t0 + n * period - time.monotonic()
+                if wait < -self.MAX_LATE_S:     # the computer slept or stalled: go on at the normal pace
+                    t0 -= wait
                 if wait > 0:
                     self._stop.wait(wait)
+            if self._stop.is_set():       # read() may return long after stop(): stay stopped
+                break
             n += 1
-            self._push(frame, time.time())
+            self._push(frame, now())
+            self.state = State.RUNNING  # recovery requires a frame from this connection
         return False, n > 0
 
-    def _push(self, frame: np.ndarray, now: float) -> None:
-        if self.last_frame_at is not None:
-            dt = now - self.last_frame_at
+    def _push(self, frame: np.ndarray, t: float) -> None:
+        mono = time.monotonic()
+        if self._last_frame_mono is not None:
+            dt = mono - self._last_frame_mono
             if dt > 0:
                 inst = 1.0 / dt
                 self._fps_ema = inst if self._fps_ema is None else 0.9 * self._fps_ema + 0.1 * inst
-        self.last_frame_at = now
+        self.last_frame_at, self._last_frame_mono = t, mono
         self.frames_received += 1
         self._seq += 1
-        pkt = FramePacket(self.source_id, self._seq, now, now, frame)
         with self._cond:
-            if len(self._buf) == self._buf.maxlen:
+            if frame.shape[:2] != self._shape:      # first frame or a new resolution: references are learnt (again)
+                self._shape, self._keep_left = frame.shape[:2], self.keep_first
+                for old in self._buf:
+                    old.keep = False
+            self._buf.append(FramePacket(self.source_id, self._seq, t, t, frame, keep=self._keep_left > 0))
+            self._keep_left = max(0, self._keep_left - 1)
+            while sum(not p.keep for p in self._buf) > self.buffer_size:
                 self.frames_dropped += 1  # latest-frame policy: drop oldest when consumer is slow
-            self._buf.append(pkt)
+                del self._buf[next(i for i, p in enumerate(self._buf) if not p.keep)]
             self._cond.notify()
