@@ -68,11 +68,11 @@ def test_video_keeps_its_pace_after_the_clock_goes_back(tmp_path, monkeypatch):
         calls.append(1)
         return REAL_TIME() - (3600 if len(calls) > 3 else 0)
     monkeypatch.setattr(time, "time", clock)
+    t0 = time.monotonic()                             # from the start: a slow first read is made up for later
     source.start()
     try:
         assert wait_for(lambda: source.state == State.ENDED, 5) and source.frames_received == 10
-        times = [source.read(0).measured_at for _ in range(10)]
-        assert times[-1] - times[0] >= 0.4            # 10 frames at 20 fps take 0.45 s
+        assert time.monotonic() - t0 >= 0.4           # 10 frames at 20 fps take 0.45 s
     finally:
         source.stop()
 

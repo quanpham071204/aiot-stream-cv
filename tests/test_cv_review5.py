@@ -201,7 +201,9 @@ def test_event_written_twice_is_listed_once(tmp_path):
 def test_api_sends_valid_json_and_hides_unfinished_clips(tmp_path):
     store = EventStore(tmp_path)
     store.emit("a", "overflow", T0, {"ratio": 0.5}, event_id="x")
-    store.path.write_text(store.path.read_text(encoding="utf-8").replace("0.5", "1e400"), encoding="utf-8")
+    line = store.path.read_text(encoding="utf-8")          # only this field: a time such as 10.500 holds "0.5" too
+    assert line.count('"ratio": 0.5') == 1
+    store.path.write_text(line.replace('"ratio": 0.5', '"ratio": 1e400'), encoding="utf-8")
     (tmp_path / "evidence" / "x.recording.mp4").write_bytes(b"half")
     (tmp_path / "evidence" / "x.mp4").write_bytes(b"whole")
     p = SimpleNamespace(latest_observation={"source_id": "a", "confidence": NAN})
