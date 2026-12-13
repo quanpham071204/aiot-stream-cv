@@ -1,0 +1,32 @@
+{
+ "foam_pct_range": {
+  "tank_a": [
+   51.5,
+   56.4
+  ],
+  "tank_b": [
+   50.2,
+   66.9
+  ]
+ },
+ "overflow_events": [
+  {
+   "t": 5.38,
+   "zone_id": "floor",
+   "changed_ratio": 0.436,
+   "on_ratio": 0.15,
+   "tank_id": "tank_b"
+  }
+ ],
+ "zone_ever_active": {
+  "floor": true,
+  "back_wall": false
+ },
+ "analyzer_errors": {},
+ "analyzer_ms_p50": {
+  "tank_a.foam_coverage": 15.5,
+  "tank_b.foam_coverage": 15.1,
+  "tank_b.overflow.floor": 7.3,
+  "tank_b.overflow.back_wall": 7.8
+ }
+}

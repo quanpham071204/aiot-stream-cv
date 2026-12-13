@@ -12,7 +12,7 @@ $env:AIOT_CLIP_TESTS='1'
 python -m pytest -q -p no:cacheprovider tests/test_gemini_clips.py
 ```
 
-The patched copy has 484 default passes and three opt-in cases. The clip tests use AI-generated development videos.
+The current tree has 485 default passes and three opt-in cases. The clip tests use AI-generated development videos.
 
 ```powershell
 python docs/report/measure_dev.py
@@ -70,4 +70,15 @@ python run.py --config $copy --duration 14 --no-api
 Get-Content "$eventsDir/metrics.json" -Raw | ConvertFrom-Json | Select-Object source_id,frames_received,frames_dropped,drop_rate
 ```
 
-Read `drop_rate` per source. Compute the median and maximum for each source across runs separately. The chapter's seven runs on 13 Dec gave medians of 10%, 30%, 21% and 13%. The 10 Dec comparison used 20 s runs at full analysis rate and 2 fps. Historical load, previous versions and raw logs are needed to recreate those exact figures. The earlier 30 Nov plot predates the new masks and time rule. Do not present it as a measurement of the patched copy.
+Read `drop_rate` per source. Compute the median and maximum for each source across runs separately. The chapter reports the five runs per rate of `docs/report/measure_service.py` (13 Dec): medians of 11%, 25%, 19% and 13% at 2 fps. Seven earlier runs the same day, under a heavier load, gave 10%, 30%, 21% and 13%. The 10 Dec comparison used 20 s runs at full analysis rate and 2 fps. Historical load, previous versions and raw logs are needed to recreate those exact figures. The earlier 30 Nov plot predates the new masks and time rule. Do not present it as a measurement of the patched copy.
+
+## Figures and numbers of the report chapter
+
+```powershell
+python docs/report/measure_service.py
+python docs/report/measure_tanks.py
+python docs/report/measure_foam_filter.py
+python docs/report/make_step_figures.py
+```
+
+`measure_service.py` runs the complete service on the four development clips, five times at every frame and five times at 2 fps, and writes drops, delays, events and processor load to `docs/report/logs/service_runs.json`; the results depend on the hardware and on what else is running. `measure_tanks.py` divides clip 3 into two tanks (`two_tanks.json`). `measure_foam_filter.py` counts the object events of all twelve clips with and without the foam filter on the same detections (`foam_filter.json`). `make_step_figures.py` draws the figures of each pipeline step and stores the numbers printed in them (`step_figures.json`); it reads `foam_rate.json`, the foam MAE at three analysis rates from six runs of `scripts/eval_testset.py`. Give figure names to redraw only those, for example `make_step_figures.py colour`.

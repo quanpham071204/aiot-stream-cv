@@ -4,11 +4,9 @@
 
 - figures/water_colour_light.pdf: 4 test clips, recorded vs warm light, and the measured water colour
   swatch under 6 lights without / with the white reference.
-- figures/analysis_rate.pdf: foam MAE and overflow alarm time vs analysis rate (numbers from
-  output/eval runs and docs/report/measure_dev.json, written in below with their source).
-- copies of the demo images used by the chapter, re-encoded smaller.
+- copies of demo images, re-encoded smaller.
+The figures of the single pipeline steps and analysis_rate.pdf come from make_step_figures.py.
 """
-import json
 import sys
 from pathlib import Path
 
@@ -89,33 +87,6 @@ def water_colour_figure():
     plt.close(fig)
 
 
-def analysis_rate_figure():
-    # foam MAE on the 8 test clips: output/eval/{moi_khung,fps2,fps1} (smooth_alpha 0.3, 30/11/2026)
-    # and output/eval/{moi_khung_tau,fps2_tau,fps1_tau} (smooth_tau_s 0.12)
-    rates = ["every frame\n(24 fps)", "2 fps", "1 fps"]
-    alpha, tau = [5.2, 6.1, 7.0], [5.2, 5.2, 5.2]
-    m = json.loads((Path(__file__).parent / "measure_dev.json").read_text(encoding="utf-8"))["overflow"]
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(6.6, 2.2))
-    x = np.arange(3)
-    a1.bar(x - 0.18, alpha, 0.36, label="smooth_alpha = 0.3 (per frame)", color="#bbbbbb")
-    a1.bar(x + 0.18, tau, 0.36, label="smooth_tau_s = 0.12 (per second)", color="#3b6ea5")
-    a1.set_xticks(x)
-    a1.set_xticklabels(rates)
-    a1.set_ylabel("foam MAE (points)")
-    a1.set_ylim(0, 8.5)
-    a1.legend(fontsize=6, loc="upper left")
-    for sid, lab, mk in (("gemini1_bot_nau", "clip 1 (brown foam over the wall)", "o"),
-                         ("gemini3_tran_be", "clip 3 (spill to the floor)", "s")):
-        a2.plot(x, [m[f"{sid}@{k}"][0] for k in ("all", 2, 1)], marker=mk, label=lab)
-    a2.set_xticks(x)
-    a2.set_xticklabels(rates)
-    a2.set_ylabel("overflow alarm at (s)")
-    a2.legend(fontsize=6)
-    fig.tight_layout(pad=0.3)
-    fig.savefig(FIG / "analysis_rate.pdf")
-    plt.close(fig)
-
-
 def copy_demo_images():
     for src, dst, width in (("5-10_bot_tong_quan.jpg", "foam_overlay.jpg", 1280),
                             ("run_py_su_kien.jpg", "pipeline_events.jpg", 1280),
@@ -129,6 +100,5 @@ def copy_demo_images():
 
 if __name__ == "__main__":
     copy_demo_images()
-    analysis_rate_figure()
     water_colour_figure()
     print(sorted(p.name for p in FIG.iterdir()))

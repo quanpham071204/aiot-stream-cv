@@ -1,0 +1,19 @@
+{
+ "date": "2026-12-13",
+ "command": "scripts/eval_testset.py --warmup 10 [--analyze-fps 2|1]; per_frame: smooth_alpha 0.3 instead of smooth_tau_s 0.12 in the manifest",
+ "rates": [
+  "every frame",
+  "2 fps",
+  "1 fps"
+ ],
+ "per_frame": [
+  5.6,
+  6.4,
+  7.6
+ ],
+ "per_second": [
+  5.6,
+  5.6,
+  5.4
+ ]
+}
