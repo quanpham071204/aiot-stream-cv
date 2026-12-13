@@ -5,7 +5,7 @@
 Configurations, in turn: every frame with the detector on the GPU, 2 fps with the GPU, 2 fps on the processor only.
 ``cores`` is the processor time used by the service divided by the wall time, from about 2 s to 9 s after the four
 10 s clips started, so loading the model and closing the last files are left out. The start is estimated: run.py writes
-its first health line at the first check after 5 s, and it starts the sources one after the other just before that count. It is sampled four times per second: a helper process (ffmpeg) that starts and ends between
+its first health line at the first check after 5 s, and it starts the sources one by one just before. It is sampled four times per second: a helper process (ffmpeg) that starts and ends between
 two samples is not counted, so the value can be somewhat too low. ``evidence`` counts the picture and clip states of
 the events.
 """
