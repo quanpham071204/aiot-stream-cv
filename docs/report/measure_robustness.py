@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     env = {**os.environ, "PYTHONPATH": tmp, "PYTHONDONTWRITEBYTECODE": "1"}
 
     def tests(*args):
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=line", *args],
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *args],
                            cwd=tmp, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
         return r.returncode, r.stdout.strip().splitlines()
 
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
         code, lines = tests("-x", *rounds)
         f.write_text(good, encoding="utf-8")
         failed = next((x.split(" - ")[0] for x in lines if x.startswith("FAILED")), None)
-        why = next((x.split(": ", 1)[-1][:160] for x in lines if re.search(r"\.py:\d+: ", x)), None)
+        why = " ".join(x[1:].strip() for x in lines if x.startswith("E  "))[:400]     # the assertion, all its lines
         out["faults"].append({"file": name, "removed": a.strip()[:60], "caught": code == 1, "by": failed, "why": why})
         print("caught" if code == 1 else "MISSED", name, failed, "|", why, flush=True)
 out["caught"] = sum(f["caught"] for f in out["faults"])

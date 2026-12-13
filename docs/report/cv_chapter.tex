@@ -518,10 +518,12 @@ this second one. Colour candidates on the dark side are then dropped: they are w
 The cut belongs to method~B only; method~A takes just the veins from this step.
 
 \paragraph{Closed layers.} A thick foam layer has shaded hollows that fall on the dark side although they are foam.
-When candidates cover at least 85\,\% of the surface and the shaded part is not more colourful
-than the bright part, nothing is cut. For yellow foam, a shaded patch is also kept if it has the hue of the bright
-foam around it, is enclosed by it and is rough like a sponge. Flat brown water fails the
-roughness test and is still dropped.
+When candidates cover at least 85\,\% of the surface and the dark side is at most slightly more colourful than the
+bright side (mean chroma less than 5 units higher), nothing is cut. Yellow foam has rules of its own, because its
+shaded parts are more colourful. A closed layer is also left uncut when both sides have the same yellow-brown hue. In
+a partly covered tank, a shaded yellow patch that was cut is put back if it has the hue of the bright foam next to it
+and is either mostly enclosed by that foam and not flat, or touches it and is rough like a sponge. Flat brown water
+fails these tests and stays out.
 
 \paragraph{Worked example.} Figure~\ref{fig:cv-frefine} shows development clip~3 at 3.0\,s. Otsu's threshold is 129.
 The modes are 74 levels apart with $\eta=0.67$, so both conditions hold and the refinement may
@@ -839,16 +841,16 @@ ends the alarm nor starts a second one. A new event also needs 30\,s since the l
 $\rho$ first passes 15\,\% at an arbitrary moment, the next analysed frame comes up to $\Delta t$ later and the third
 one $2\Delta t$ after that, so the three-frame rule delays the alarm by at most
 $3\Delta t$: 1.5\,s at 2 frames per second and 3\,s at one. A second rule therefore works in parallel: two or more
-consecutive frames at or above 15\,\% that span at least 0.25\,s are also enough. At these low rates its bound is
-$2\Delta t$. At the full rate the three-frame rule is always the
+consecutive frames at or above 15\,\% that span at least 0.25\,s are also enough. At 1--2 frames per second its bound is $2\Delta t$. At the full rate the three-frame rule is always the
 faster one, so nothing changes there. The time rule is the stricter of the two about its evidence: a frame below
 15\,\% or a gap over 2.5\,s starts it again. 
 
 These bounds hold for a spill that stays above 15\,\%, in a visible zone, with the cooldown over and frames arriving
 evenly. If the stream drops frames and $g$ is the longest gap between two delivered frames, two analysed frames can
-lie $\Delta t+g$ apart. At a low rate ($\Delta t\ge0.25$\,s) the alarm is then raised at most $2(\Delta t+g)$ after
-the crossing, plus the age of the frame
-when it is processed (Equation~\ref{eq:cv-queue}). This needs $\Delta t+g\le2.5$\,s; with longer gaps the confirmation
+lie $\Delta t+g$ apart. At the two rates in use
+($\Delta t=0.5$ and 1\,s) two analysed frames always span the 0.25\,s, so the alarm is raised at most
+$2(\Delta t+g)$ after the crossing, plus the age of the frame when it is processed (Equation~\ref{eq:cv-queue}).
+With $\Delta t$ at or below 0.25\,s a third frame can be needed, and the bound is $3(\Delta t+g)$. This needs $\Delta t+g\le2.5$\,s; with longer gaps the confirmation
 starts again and no bound can be given.
 
 \paragraph{What counts as no evidence.} If less than half of the zone is visible because the camera moved, the
@@ -1045,8 +1047,7 @@ points (4.9 at one frame per second), but the mean IoU falls from 0.54 to 0.47. 
 At the moment of the hand masks the last analysed frame is 0.125\,s old, and the full-rate run scores 0.469 with its
 own mask of that older frame, against 0.537 with the current one and 0.468 in the run at 2 frames per second
 (\texttt{measure\_rate\_effects.py}). Only on clip~10, where the camera moves, do the two runs differ on the same
-frame (0.529 and 0.521). Foam drifts visibly in an eighth of a second, while its total area hardly changes. Just
-before the next analysis the mask is up to half a second old.
+frame (0.529 and 0.521). Foam drifts visibly in an eighth of a second, while its total area hardly changes. With frames arriving evenly, the mask is up to half a second old just before the next analysis; a gap in the stream adds to that.
 
 \subsection{Where the time goes}
 
@@ -1117,32 +1118,30 @@ frame costs smoothness in the preview and in the evidence clip. It matters to th
 stream is longer than the time between two analysed frames.
 
 \paragraph{A busier computer, and no GPU.} A second series of five runs per setting, on 14/12, also recorded the
-processor time of the service (\texttt{measure\_load.py}). Other programs were now using 12--89\,\% of the processor
-before the runs. Table~\ref{tab:cv-load} gives the results. For the last row the GPU was hidden from the program, so
+processor time of the service (\texttt{measure\_load.py}). Other programs were now using 15--52\,\% of the processor before the runs. Table~\ref{tab:cv-load} gives the results. For the last row the GPU was hidden from the program, so
 the detector had to run on the processor.
 
-\begin{table}[H]
+\begin{table}[htb]
 \centering
 \small
-\caption{Second series, with other programs running: processor time used per second, averaged over about 6\,s of each
-run (range of five runs), and dropped frames (median, worst run in brackets).}
+\caption{Second series, with other programs running: processor time used per second, from 2 to 9\,s after the start of the clips (range of five runs), and dropped frames (median, worst run in brackets).}
 \label{tab:cv-load}
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
 Setting & Processor time & Clip 1 & Clip 2 & Clip 3 & Clip 4 \\
 \midrule
-Every frame, GPU & 4.6--5.2\,s & 69 (72)\,\% & 81 (84)\,\% & 77 (79)\,\% & 67 (72)\,\% \\
-2 per second, GPU & 3.5--4.5\,s & 13 (16)\,\% & 50 (58)\,\% & 25 (30)\,\% & 25 (33)\,\% \\
-2 per second, no GPU & 2.0--5.7\,s & 20 (74)\,\% & 29 (30)\,\% & 35 (88)\,\% & 15 (18)\,\% \\
+Every frame, GPU & 4.4--4.8\,s & 70 (72)\,\% & 82 (85)\,\% & 78 (80)\,\% & 68 (75)\,\% \\
+2 per second, GPU & 3.7--4.7\,s & 12 (22)\,\% & 35 (55)\,\% & 23 (34)\,\% & 18 (40)\,\% \\
+2 per second, no GPU & 5.3--6.3\,s & 24 (35)\,\% & 27 (27)\,\% & 40 (48)\,\% & 12 (13)\,\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-On the busier computer only one of the four sources stays below 20\,\% with the GPU. The load changed from run to run,
-so the rows should not be ranked against each other. Two results do not depend on it. All 15 runs ended without a
-detector, analyzer or frame error, and each of them reported both overflows exactly once, even where 88\,\% of the
-frames were lost. The detector suffers more: on clip~4 it gave 2--3 events with the GPU at 2 frames per second, but
-one or none without it. On site the service should have a computer of its own.
+On the busier computer two of the four sources stay below 20\,\% in the median with the GPU, and one without it.
+The load changed from run to run, so five runs cannot separate its effect from that of the GPU. What was observed in
+all 15 runs: no detector, analyzer or frame error, and both overflows reported exactly once, with up to 80\,\% of the
+frames of those two clips lost. On clip~4 the runs at 2 frames per second gave 2--3 object events with the GPU and one
+or none without it. The service keeps four to six processor cores busy; on site it should have a computer of its own. 
 
 \section{Designing for failure}
 \label{sec:cv-quality}
@@ -1160,7 +1159,7 @@ the question of what can fail, and gives each failure a defined result (Table~\r
 \toprule
 What fails & What the system does \\
 \midrule
-Camera or network & Reconnects with growing pauses; \texttt{source\_offline} at once on a read error, after 3\,s of silence or 10\,s at start-up; \texttt{source\_recovered} later. \\
+Camera or network & Reconnects with growing pauses; \texttt{source\_offline} at the next check after a read error, after 3\,s of silence or 10\,s at start-up; \texttt{source\_recovered} later. \\
 One analyzer & Its measurement becomes \texttt{status: error}; the other analyzers, tanks and zones go on. \\
 Detector fails or hangs & An exception is reported with the next frame, a hang after 5\,s; never as ``no objects''. Foam and overflow are not affected. \\
 Camera moved too far & A spill zone less than half visible is an error; the black border is never measured. \\
@@ -1207,11 +1206,11 @@ FR3 objects & partly met & 4 of about 10 objects detected, 2 reported after the 
 FR4 colour & met in simulation & Right name on 7 of 8 clips; stable under simulated light only with a reference region. \\
 FR5 tanks & met & Checked on a divided clip, not on two real tanks. \\
 FR6 interface & met & Contract and tests; used by the backend of the project. \\
-NFR1 rate & partly met & At 2 frames per second three of four sources are under 20\,\% in the first series, one of four on a busier computer. \\
+NFR1 rate & partly met & At 2 frames per second three of four sources are under 20\,\% in the first series, two of four on a busier computer. \\
 NFR2 camera & met on one clip & Pan and zoom on clip~10; no parallax. \\
 NFR3 failures & met & Table~\ref{tab:cv-fail}. \\
 NFR4 reproducible & met & Fixed split, scripts and stored logs. Labels, the moment a spill arrives and the count of distinct objects were read by eye. The clips are not fully blind. \\
-NFR5 no GPU & partly met & Four sources with the GPU hidden: no errors, all overflows reported; median drop 15--35\,\%, and object events are missed. Not tried on a computer without a GPU. \\
+NFR5 no GPU & partly met & Four sources with the GPU hidden: no errors, all overflows reported; median drop 12--40\,\%, and fewer object events. Not tried on a computer without a GPU. \\
 \bottomrule
 \end{tabular}
 \end{table}

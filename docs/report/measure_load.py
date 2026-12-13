@@ -3,17 +3,21 @@
     python docs/report/measure_load.py [runs]      (from aiot-stream-cv/; writes docs/report/logs/service_load.json)
 
 Configurations, in turn: every frame with the detector on the GPU, 2 fps with the GPU, 2 fps on the processor only.
-``cores`` is the processor time used by the service divided by the wall time, from 11.5 s to 5 s before the
-service ends (it runs for 14 s), so loading the model is left out. ``evidence`` counts the picture and clip states of
+``cores`` is the processor time used by the service divided by the wall time, from 2 s to 9 s after the four 10 s clips
+started (from the first health line in the log, written 5 s after the start), so loading the model and closing the
+last files are left out. It is sampled four times per second: a helper process (ffmpeg) that starts and ends between
+two samples is not counted, so the value can be somewhat too low. ``evidence`` counts the picture and clip states of
 the events.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 import psutil
@@ -25,7 +29,7 @@ from aiot.events import EventStore  # noqa: E402
 
 
 def cpu_seconds(proc: psutil.Process, seen: dict) -> float:
-    """Processor time so far; a child that has ended keeps its last value (up to 0.25 s of it can be missed)."""
+    """Processor time so far; a child that has ended keeps its last sampled value."""
     for p in [proc, *proc.children(recursive=True)]:
         try:
             seen[p.pid, p.create_time()] = sum(p.cpu_times()[:2])
@@ -50,23 +54,26 @@ with tempfile.TemporaryDirectory() as tmp:
                 child = subprocess.Popen([sys.executable, "run.py", "--config", str(path), "--duration", "14",
                                           "--no-api"], cwd=ROOT, stdout=log, stderr=log,
                                          env={**os.environ, **hide})
-                proc, t_start = psutil.Process(child.pid), time.monotonic()
+                proc = psutil.Process(child.pid)
                 samples, seen = [], {}
                 while child.poll() is None:
                     try:
-                        samples.append((time.monotonic() - t_start, cpu_seconds(proc, seen)))
+                        samples.append((time.time(), cpu_seconds(proc, seen)))
                     except psutil.NoSuchProcess:
                         break
                     time.sleep(0.25)
                 child.wait()
-            end = samples[-1][0]                     # run.py stops 14 s after the start: count back from its end
-            win = [s for s in samples if end - 11.5 <= s[0] <= end - 5]
+            text = d.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
+            first = re.search(r"^(\S+ \S+) INFO run: HEALTH", text, re.M).group(1)
+            t0 = datetime.strptime(first, "%Y-%m-%d %H:%M:%S,%f").timestamp() - 5
+            win = [s for s in samples if t0 + 2 <= s[0] <= t0 + 9]
             cores = (win[-1][1] - win[0][1]) / (win[-1][0] - win[0][0])
             metrics = json.loads((d / "metrics.json").read_text(encoding="utf-8"))
             items = EventStore(d).history(limit=None)["items"]
             runs.append({"at": time.strftime("%Y-%m-%d %H:%M:%S"), "analyze_fps": fps,
                          "device": "cpu" if device == "cpu" else "gpu",
                          "exit_code": child.returncode, "cpu_before_pct": before, "cores": round(cores, 2),
+                         "window_s": round(win[-1][0] - win[0][0], 2),
                          "drop_rate": [m["drop_rate"] for m in metrics], "events": [m["events"] for m in metrics],
                          **{k: [m[k] for m in metrics]
                             for k in ("inference_errors", "frame_errors", "analyzer_errors")},

@@ -34,84 +34,84 @@
    "removed": "self._streak, self._high_t0, self._high_t = 0, None, None",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_one_hidden_frame_breaks_the_confirmation[values0-False]",
-   "why": "assert (2 == 4)"
+   "why": "assert (2 == 4) +  where 2 = <built-in method index of list object at 0x00000269DCAB4180>(True) +    where <built-in method index of list object at 0x00000269DCAB4180> = [False, False, True, False, False, False].index"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "self.clips.finish_due(t)            # a",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_clip_is_closed_while_frames_cannot_be_stored[encoder]",
-   "why": "assert [] == [3]"
+   "why": "assert [] == [3]  Right contains one more item: 3 Use -v to get more diff"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "(result_t is None or outdated)",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_detection_from_before_a_resolution_change",
-   "why": "AssertionError: assert ('ok' == 'waiting'"
+   "why": "AssertionError: assert ('ok' == 'waiting'  - waiting + ok)"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "None if outdated else annotated",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_detection_from_before_a_resolution_change",
-   "why": "AssertionError: assert ('zone_intrusion' == 'zone_intrusion'"
+   "why": "AssertionError: assert ('zone_intrusion' == 'zone_intrusion'  zone_intrusion and 'evidence/camera-20270115T150000-f95b64.jpg' is None)"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "if background and (result_t is None or outdated)",
    "caught": true,
    "by": "FAILED tests/test_cv_review4.py::test_observation_before_and_after_a_slow_detector",
-   "why": "AssertionError: assert ('ok' == 'waiting'"
+   "why": "AssertionError: assert ('ok' == 'waiting'  - waiting + ok)"
   },
   {
    "file": "aiot/stream.py",
    "removed": "t0 -= wait",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_video_goes_on_at_its_pace_after_the_computer_slept",
-   "why": "assert [0.0, 0.0, 0.0, 0.0] == [0.5, 0.5, 0.5, 0.5]"
+   "why": "assert [0.0, 0.0, 0.0, 0.0] == [0.5, 0.5, 0.5, 0.5]  At index 0 diff: 0.0 != 0.5 Use -v to get more diff"
   },
   {
    "file": "aiot/events.py",
    "removed": "[:60]",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_long_source_id_keeps_its_picture",
-   "why": "AssertionError: assert ('failed' == 'ready'"
+   "why": "AssertionError: assert ('failed' == 'ready'  - ready + failed)"
   },
   {
    "file": "aiot/events.py",
    "removed": "if ours and measured else",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_correcting_the_clock_changes_no_evidence_age[-59]",
-   "why": "assert 0 == 1"
+   "why": "assert 0 == 1 +  where 0 = cleanup() +    where cleanup = <aiot.events.EventStore object at 0x00000177FF847080>.cleanup"
   },
   {
    "file": "aiot/events.py",
    "removed": "(not ours, age,",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_correcting_the_clock_changes_no_evidence_age[-59]",
-   "why": "assert 0 == 1"
+   "why": "assert 0 == 1 +  where 0 = cleanup() +    where cleanup = <aiot.events.EventStore object at 0x000001FBBC48ED20>.cleanup"
   },
   {
    "file": "aiot/events.py",
    "removed": "m.get(\"clip_status\") not in told",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_failed_clip_state_is_the_last_to_be_given_up",
-   "why": "AssertionError: assert 'interrupted' == 'failed'"
+   "why": "AssertionError: assert 'interrupted' == 'failed'  - failed + interrupted"
   },
   {
    "file": "aiot/evidence.py",
    "removed": "th.join(timeout=max(0.0, end - time.monotonic()))",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_shutdown_waits_for_the_encoder",
-   "why": "AssertionError: assert [] == ['a.mp4']"
+   "why": "AssertionError: assert [] == ['a.mp4']  Right contains one more item: 'a.mp4' Use -v to get more diff"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "clip_name=clip, step=step)",
    "caught": true,
    "by": "FAILED tests/test_cv_review5.py::test_event_id_and_times_agree_when_the_clock_is_set_while_saving[clip]",
-   "why": "AssertionError: assert '20270115T150001' == '20270115T160001'"
+   "why": "AssertionError: assert '20270115T150001' == '20270115T160001'  - 20270115T160001 ?           ^ + 20270115T150001 ?           ^"
   }
  ],
  "random": "300 passed, 14 deselected",
