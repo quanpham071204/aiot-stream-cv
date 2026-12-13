@@ -73,9 +73,9 @@ class ClipSource:
 class EvalPipeline(SourcePipeline):
     """Records every event with its clip time."""
 
-    def _emit(self, event_type, t, result, frame=None):
-        self.emitted.append((event_type, round(t, 2)))
-        return super()._emit(event_type, t, result, None)
+    def _emit(self, event_type, t, result, frame=None, occurred_at=None):
+        self.emitted.append((event_type, round(t if occurred_at is None else occurred_at, 2)))
+        return super()._emit(event_type, t, result, None, occurred_at=occurred_at)
 
 
 def build_tracker(args):

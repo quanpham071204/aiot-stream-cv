@@ -114,3 +114,40 @@ def test_testset_summary_records_smooth_override(tmp_path, monkeypatch, flag, ex
     assert summary["smooth_tau_s"] == 4.0
     assert summary["surface_refine"] is expected
     assert "smooth_tau_s: 4.0" in (tmp_path / "ket_qua.md").read_text(encoding="utf-8")
+
+
+def test_testset_run_counts_object_events(tmp_path, monkeypatch):
+    """With --model the zone rule raises events through EvalPipeline: the count and the frame times must come out."""
+    from aiot.stream import FramePacket, State
+    from aiot.vision import Track
+
+    class Source:
+        def __init__(self, source_id, path):
+            self.source_id, self.state, self.fps, self.i = source_id, State.CONNECTING, 10.0, 0
+
+        def start(self):
+            self.state = State.RUNNING
+
+        def read(self, timeout=0.5):
+            if self.i >= 30:
+                self.state = State.ENDED
+                return None
+            self.i += 1
+            n = self.i - 1
+            return FramePacket(self.source_id, n, n / self.fps, 0.0, np.zeros((60, 80, 3), np.uint8))
+
+        def health(self):
+            return {"source_id": self.source_id, "state": self.state, "healthy": True, "fps": None,
+                    "frames_received": self.i, "frames_dropped": 0, "reconnects": 0, "last_frame_age_s": 0.0,
+                    "last_error": None}
+
+    class Detector:
+        def update(self, frame):
+            return [Track(7, "bottle", 0.9, (20, 20, 40, 40))]
+
+    monkeypatch.setattr(eval_testset, "ClipSource", Source)
+    monkeypatch.setattr(eval_testset, "build_tracker", lambda args: Detector())
+    clip = {"id": "fake", "uri": "unused", "analyzers": {}, "labels": {"foreign_objects": 1},
+            "zones": [{"id": "z", "event_type": "foreign_object", "polygon": [[0, 0], [80, 0], [80, 60], [0, 60]]}]}
+    args = Namespace(smooth_tau=None, model="x", analyze_fps=None, detect_fps=None, warmup=0, export_frames=False)
+    assert eval_testset.evaluate(clip, args, tmp_path)["foreign_object"] == {"events": 1, "expected": 1, "at_s": [1.0]}
