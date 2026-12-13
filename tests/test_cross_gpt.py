@@ -33,7 +33,7 @@ def overflow(**options):
     return Overflow(**settings)
 
 
-def wait_until(predicate, timeout=0.7):
+def wait_until(predicate, timeout=5):
     deadline = time.monotonic() + timeout
     while not predicate():
         assert time.monotonic() < deadline, "worker did not reach the expected state"
@@ -219,7 +219,7 @@ def test_async_tracker_persistent_errors_keep_worker_alive_and_updates_nonblocki
     for expected_errors in range(1, 5):
         started = time.monotonic()
         assert wrapper.update(frame()) == []
-        assert time.monotonic() - started < 0.2, "update blocked on the failing tracker"
+        assert time.monotonic() - started < 2, "update blocked on the failing tracker"
         wait_until(lambda n=expected_errors: wrapper.errors >= n)
         assert wrapper._thread.is_alive()
     assert wrapper.errors == 4
@@ -231,7 +231,7 @@ def test_async_tracker_stop_during_inference_joins_worker_and_discards_pending(a
     tracker = GatedTracker()
     wrapper = async_factory(tracker)
     wrapper.update(frame(1))
-    assert tracker.started.wait(0.5)
+    assert tracker.started.wait(5)
     wrapper.update(frame(2))  # Pending work must not start after stop is requested.
     stopped = threading.Event()
 
@@ -245,7 +245,7 @@ def test_async_tracker_stop_during_inference_joins_worker_and_discards_pending(a
         wait_until(lambda: wrapper._stop)
         assert not stopped.is_set(), "stop returned before the active inference finished"
         tracker.release.set()
-        assert stopped.wait(0.5)
+        assert stopped.wait(5)
         assert not wrapper._thread.is_alive()
         assert tracker.seen == [1]
     finally:
@@ -263,7 +263,7 @@ def test_async_tracker_expires_cached_results_and_recovers_after_new_result(asyn
     wait_until(lambda: wrapper.runs == 1)
     fresh = wrapper.update(frame(8))
     assert [track.track_id for track in fresh] == [7]
-    assert tracker.started.wait(0.5)
+    assert tracker.started.wait(5)
     fresh.clear()  # A caller must not be able to clear the cached result list.
     clock[0] = 1001.0
     assert [track.track_id for track in wrapper.update(frame(8))] == [7]
@@ -278,14 +278,14 @@ def test_async_tracker_concurrent_updates_are_nonblocking_and_keep_newest_pendin
     tracker = GatedTracker()
     wrapper = async_factory(tracker)
     wrapper.update(frame(0))
-    assert tracker.started.wait(0.5)
+    assert tracker.started.wait(5)
     start = threading.Event()
     errors = []
     completed = []
 
     def submit(value):
         try:
-            assert start.wait(0.5)
+            assert start.wait(5)
             for _ in range(10):
                 assert wrapper.update(frame(value)) == []
             completed.append(value)

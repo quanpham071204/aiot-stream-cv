@@ -235,9 +235,8 @@ def test_async_tracker_never_blocks_and_returns_latest():
     slow = SlowTracker(0.3)
     at = AsyncTracker(slow)
     try:
-        t0 = time.time()
-        assert at.update(frame()) == []                         # nothing finished yet
-        assert time.time() - t0 < 0.05
+        assert at.update(frame()) == []
+        assert slow.calls == 0                                  # it returned before the model had finished
         assert slow.started.wait(1)
         for _ in range(20):                                     # frames arriving faster than the model
             at.update(frame())
