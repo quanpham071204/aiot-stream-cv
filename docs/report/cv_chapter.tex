@@ -322,7 +322,8 @@ spill zone
 then move the
 picture back.
 
-\paragraph{Theory: features.} ORB~\cite{orb} finds corners, small patches whose brightness changes in every direction,
+\paragraph{Theory: features.} ORB (oriented FAST and rotated BRIEF)~\cite{orb} finds corners, small patches whose
+brightness changes in every direction,
 and describes
 each with a string of 256 bits. Each bit answers one question: is this pixel of the patch brighter than that one? Two
 descriptions
@@ -344,7 +345,8 @@ follow perspective changes, but it needs four pairs and has more freedom to bend
 
 \paragraph{Theory: surviving wrong matches.} Concrete looks the same everywhere. Many matches are therefore wrong, and
 a least-squares fit would
-be pulled away by them. RANSAC~\cite{ransac} fits $H$ to a random minimal set of $m$ pairs, counts how many of the
+be pulled away by them. RANSAC (random sample consensus)~\cite{ransac} fits $H$ to a random minimal set of $m$ pairs,
+counts how many of the
 other pairs agree
 within a tolerance (here 4\,px), and keeps the $H$ with most support. If a share $w$ of the matches is right, the
 number of trials
@@ -356,7 +358,8 @@ needed to draw at least one clean set with probability $p$ is
 
 \paragraph{Method.} The stabiliser runs these steps on each analysed frame:
 \begin{enumerate}
-  \item Mask out the water and on-screen logos, and detect up to 4\,000 ORB features on the rest. Water always moves;
+  \item Mask out the water and on-screen logos, and detect up to 4\,000 ORB features on the rest (1\,500 on clip~2,
+  where more cost time without helping). Water always moves;
   its features would
         describe the waves, not the camera.
   \item Match them against the features of the \emph{first} frame, keeping only pairs that choose each other in both
@@ -767,7 +770,8 @@ Same name under another light & 15--83\,\% & \textbf{100\,\%} \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\linewidth]{water_colour_light.pdf}
-\caption{Measured water colour of four test clips under six lights. Without a reference (third column) the name
+\caption{Measured water colour of four test clips (g05 is clip~5, and so on) under six lights. Without a reference
+(third column) the name
 changes with the light; with the wall as reference (right) it does not.}
 \label{fig:cv-colour}
 \end{figure}
@@ -842,7 +846,8 @@ faster one, so nothing changes there. The time rule is the stricter of the two a
 
 These bounds hold for a spill that stays above 15\,\%, in a visible zone, with the cooldown over and frames arriving
 evenly. If the stream drops frames and $g$ is the longest gap between two delivered frames, two analysed frames can
-lie $\Delta t+g$ apart. The alarm is then raised at most $2(\Delta t+g)$ after the crossing, plus the age of the frame
+lie $\Delta t+g$ apart. At a low rate ($\Delta t\ge0.25$\,s) the alarm is then raised at most $2(\Delta t+g)$ after
+the crossing, plus the age of the frame
 when it is processed (Equation~\ref{eq:cv-queue}). This needs $\Delta t+g\le2.5$\,s; with longer gaps the confirmation
 starts again and no bound can be given.
 
@@ -878,7 +883,8 @@ the reference.
 \paragraph{Problem.} Bottles, bags and gloves have no common colour or shape, and they drift. The system must
 recognise them, and must report each one once, not once per frame.
 
-\paragraph{Theory: detection.} A YOLO detector passes the picture once through a convolutional network and returns
+\paragraph{Theory: detection.} A YOLO (``you only look once'') detector passes the picture once through a
+convolutional network and returns
 boxes, each with a class and a confidence. The smallest YOLOv8~\cite{yolov8} variant is used, because it also has to
 run without a GPU. Its weights were trained on a public set of 1\,577 pictures of floating
 waste in turbid rivers~\cite{floatingwaste}, with a validation mAP$_{50}$ of 0.417 at 640 pixels. Fine-tuning on
@@ -1015,7 +1021,7 @@ tanks:
 the dashboard can show which tank overflows and how much foam it has.
 
 The function was checked on development clip~3, with the surface cut into two halves as if they were two tanks. Both
-reported their own coverage (A 51--56\,\%, B 50--67\,\% over the clip). The spill raised exactly one event, tagged
+reported their own coverage (A 52--56\,\%, B 50--67\,\% over the clip). The spill raised exactly one event, tagged
 with tank B and the floor zone, and the zone on the back wall stayed quiet. Each foam analyzer took
 12--16\,ms per analysed frame. This checks the bookkeeping, not the accuracy: no video of two real tanks was available.
 
@@ -1063,7 +1069,7 @@ Water colour & 4.0 & 96 & 8 \\
 Overflow & 6.2 & 149 & 12 \\
 \midrule
 Sum for one source & & 1\,008 & 207 \\
-Sum for four sources & & 4\,032 & 828 \\
+Sum for four sources & & 4\,032 & 829 \\
 \midrule
 YOLOv8n and ByteTrack, GPU & 23.7 & \multicolumn{2}{c}{own thread} \\
 YOLOv8n and ByteTrack, CPU & 34.0 & \multicolumn{2}{c}{own thread} \\
@@ -1104,7 +1110,8 @@ and its worst run reached 38\,\%. NFR1 is therefore only partly met on this lapt
 finished frame falls as well, from
 235--500\,ms to 31--125\,ms depending on clip and run, as Equation~\ref{eq:cv-queue} suggests for a faster pipeline.
 All ten runs raised the overflow event on clips 1 and 3 exactly once, and clip~4 gave 1--2 object events with every
-frame analysed and 2--3 at the lower rate, because the detector gets more frames when the analyzers need less time. A
+frame analysed and 2--3 at the lower rate, probably because the detector is offered more frames when the analyzers
+need less time: 192--211 of the 240 frames of clip~4 went through the pipeline, against 62--97. A
 dropped
 frame costs smoothness in the preview and in the evidence clip. It matters to the analyzers only when a gap in the
 stream is longer than the time between two analysed frames.
