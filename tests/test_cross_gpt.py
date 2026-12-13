@@ -174,7 +174,13 @@ def test_overflow_slow_lighting_drift_adapts_without_false_alarm(direction):
 
 
 class FailingTracker:
+    """Every inference fails, but only when released (or after 2 s, so that a blocked caller cannot hang the test)."""
+
+    def __init__(self):
+        self.gate = threading.Semaphore(0)
+
     def update(self, image):
+        self.gate.acquire(timeout=2)
         raise RuntimeError("synthetic persistent failure")
 
 
@@ -215,16 +221,19 @@ def async_factory():
 
 
 def test_async_tracker_persistent_errors_keep_worker_alive_and_updates_nonblocking(async_factory):
-    wrapper = async_factory(FailingTracker())
+    tracker = FailingTracker()
+    wrapper = async_factory(tracker)
     for expected_errors in range(1, 5):
-        started = time.monotonic()
-        assert wrapper.update(frame()) == []
-        assert time.monotonic() - started < 2, "update blocked on the failing tracker"
+        for _ in range(20):                 # all of them return while one inference is still running
+            assert wrapper.update(frame()) == []
+        assert wrapper.errors == expected_errors - 1, "update blocked on the failing tracker"
+        tracker.gate.release()
         wait_until(lambda n=expected_errors: wrapper.errors >= n)
         assert wrapper._thread.is_alive()
     assert wrapper.errors == 4
     assert wrapper.runs == 0
     assert wrapper.last_error == "synthetic persistent failure"
+    tracker.gate.release()                  # the last queued frame
 
 
 def test_async_tracker_stop_during_inference_joins_worker_and_discards_pending(async_factory):

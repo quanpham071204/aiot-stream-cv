@@ -520,10 +520,11 @@ The cut belongs to method~B only; method~A takes just the veins from this step.
 \paragraph{Closed layers.} A thick foam layer has shaded hollows that fall on the dark side although they are foam.
 When candidates cover at least 85\,\% of the surface and the dark side is at most slightly more colourful than the
 bright side (mean chroma less than 5 units higher), nothing is cut. Yellow foam has rules of its own, because its
-shaded parts are more colourful. A closed layer is also left uncut when both sides have the same yellow-brown hue. In
-a partly covered tank, a shaded yellow patch that was cut is put back if it has the hue of the bright foam next to it
-and is either mostly enclosed by that foam and not flat, or touches it and is rough like a sponge. Flat brown water
-fails these tests and stays out.
+shaded parts are more colourful. A closed layer is also left uncut when both sides
+have a similar yellow-brown hue and the bright side is large and saturated enough. Otherwise, if enough of the bright
+foam is yellow, a shaded yellow patch that is missing from the mask is put back when it has the hue of the bright foam
+next to it and is either mostly enclosed by that foam and not flat, or touches it and is rough like a sponge. These
+tests are meant to keep flat brown water out.
 
 \paragraph{Worked example.} Figure~\ref{fig:cv-frefine} shows development clip~3 at 3.0\,s. Otsu's threshold is 129.
 The modes are 74 levels apart with $\eta=0.67$, so both conditions hold and the refinement may
@@ -850,8 +851,9 @@ evenly. If the stream drops frames and $g$ is the longest gap between two delive
 lie $\Delta t+g$ apart. At the two rates in use
 ($\Delta t=0.5$ and 1\,s) two analysed frames always span the 0.25\,s, so the alarm is raised at most
 $2(\Delta t+g)$ after the crossing, plus the age of the frame when it is processed (Equation~\ref{eq:cv-queue}).
-With $\Delta t$ at or below 0.25\,s a third frame can be needed, and the bound is $3(\Delta t+g)$. This needs $\Delta t+g\le2.5$\,s; with longer gaps the confirmation
-starts again and no bound can be given.
+This needs
+$\Delta t+g\le2.5$\,s, because a longer gap restarts the time rule. The three-frame rule accepts gaps of up to 10\,s,
+so for $\Delta t+g\le10$\,s the weaker bound $3(\Delta t+g)$ holds at any rate. Beyond that no bound can be given.
 
 \paragraph{What counts as no evidence.} If less than half of the zone is visible because the camera moved, the
 analyzer reports an error instead of ``quiet'', and the confirmation starts from zero. One hidden frame must not join
@@ -1047,7 +1049,8 @@ points (4.9 at one frame per second), but the mean IoU falls from 0.54 to 0.47. 
 At the moment of the hand masks the last analysed frame is 0.125\,s old, and the full-rate run scores 0.469 with its
 own mask of that older frame, against 0.537 with the current one and 0.468 in the run at 2 frames per second
 (\texttt{measure\_rate\_effects.py}). Only on clip~10, where the camera moves, do the two runs differ on the same
-frame (0.529 and 0.521). Foam drifts visibly in an eighth of a second, while its total area hardly changes. With frames arriving evenly, the mask is up to half a second old just before the next analysis; a gap in the stream adds to that.
+frame (0.529 and 0.521). Foam drifts visibly in an eighth of a second, while its total area hardly changes. On these clips (24 frames per second, every twelfth analysed) the mask is up to
+half a second old just before the next analysis; another camera rate or a gap in the stream can make it older.
 
 \subsection{Where the time goes}
 
@@ -1118,13 +1121,14 @@ frame costs smoothness in the preview and in the evidence clip. It matters to th
 stream is longer than the time between two analysed frames.
 
 \paragraph{A busier computer, and no GPU.} A second series of five runs per setting, on 14/12, also recorded the
-processor time of the service (\texttt{measure\_load.py}). Other programs were now using 15--52\,\% of the processor before the runs. Table~\ref{tab:cv-load} gives the results. For the last row the GPU was hidden from the program, so
-the detector had to run on the processor.
+processor time of the service (\texttt{measure\_load.py}). Other programs were now using 15--52\,\% of the processor before the runs. Table~\ref{tab:cv-load} gives the results; 4\,s
+of processor time per second means four cores busy. For the last row the GPU was hidden from the program, so the
+detector had to run on the processor.
 
 \begin{table}[htb]
 \centering
 \small
-\caption{Second series, with other programs running: processor time used per second, from 2 to 9\,s after the start of the clips (range of five runs), and dropped frames (median, worst run in brackets).}
+\caption{Second series, with other programs running: processor time used per second, from about 2 to 9\,s after the start of the clips (range of five runs), and dropped frames (median, worst run in brackets).}
 \label{tab:cv-load}
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
@@ -1141,7 +1145,7 @@ On the busier computer two of the four sources stay below 20\,\% in the median w
 The load changed from run to run, so five runs cannot separate its effect from that of the GPU. What was observed in
 all 15 runs: no detector, analyzer or frame error, and both overflows reported exactly once, with up to 80\,\% of the
 frames of those two clips lost. On clip~4 the runs at 2 frames per second gave 2--3 object events with the GPU and one
-or none without it. The service keeps four to six processor cores busy; on site it should have a computer of its own. 
+or none without it.  
 
 \section{Designing for failure}
 \label{sec:cv-quality}
