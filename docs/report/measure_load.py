@@ -8,6 +8,7 @@ service ends (it runs for 14 s), so loading the model is left out. ``evidence`` 
 the events.
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -23,28 +24,37 @@ sys.path.insert(0, str(ROOT))
 from aiot.events import EventStore  # noqa: E402
 
 
-def cpu_seconds(proc: psutil.Process) -> float:
-    return sum(sum(p.cpu_times()[:2]) for p in [proc, *proc.children(recursive=True)])
+def cpu_seconds(proc: psutil.Process, seen: dict) -> float:
+    """Processor time so far; a child that has ended keeps its last value (up to 0.25 s of it can be missed)."""
+    for p in [proc, *proc.children(recursive=True)]:
+        try:
+            seen[p.pid, p.create_time()] = sum(p.cpu_times()[:2])
+        except psutil.NoSuchProcess:
+            pass
+    return sum(seen.values())
 
 
 runs = []
 with tempfile.TemporaryDirectory() as tmp:
-    for i in range(int(sys.argv[1]) if len(sys.argv) > 1 else 3):
-        for fps, device in ((None, None), (2, None), (2, "cpu")):
+    for i in range(int(sys.argv[1]) if len(sys.argv) > 1 else 5):
+        for fps, device in ((None, 0), (2, 0), (2, "cpu")):
             cfg = yaml.safe_load((ROOT / "config.demo.gemini.yaml").read_text(encoding="utf-8"))
             cfg["stream"]["analyze_fps"], cfg["model"]["device"] = fps, device
             d = Path(tmp) / f"{fps}_{device}_{i}"
             cfg["events"]["dir"] = str(d)
             path = d.with_suffix(".yaml")
             path.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+            hide = {"CUDA_VISIBLE_DEVICES": "-1"} if device == "cpu" else {}     # the GPU does not exist then
             before = psutil.cpu_percent(interval=2)
             with open(d.with_suffix(".log"), "w+", encoding="utf-8", errors="replace") as log:
                 child = subprocess.Popen([sys.executable, "run.py", "--config", str(path), "--duration", "14",
-                                          "--no-api"], cwd=ROOT, stdout=log, stderr=log)
-                proc, t_start, samples = psutil.Process(child.pid), time.monotonic(), []
+                                          "--no-api"], cwd=ROOT, stdout=log, stderr=log,
+                                         env={**os.environ, **hide})
+                proc, t_start = psutil.Process(child.pid), time.monotonic()
+                samples, seen = [], {}
                 while child.poll() is None:
                     try:
-                        samples.append((time.monotonic() - t_start, cpu_seconds(proc)))
+                        samples.append((time.monotonic() - t_start, cpu_seconds(proc, seen)))
                     except psutil.NoSuchProcess:
                         break
                     time.sleep(0.25)
@@ -54,10 +64,12 @@ with tempfile.TemporaryDirectory() as tmp:
             cores = (win[-1][1] - win[0][1]) / (win[-1][0] - win[0][0])
             metrics = json.loads((d / "metrics.json").read_text(encoding="utf-8"))
             items = EventStore(d).history(limit=None)["items"]
-            runs.append({"at": time.strftime("%Y-%m-%d %H:%M:%S"), "analyze_fps": fps, "device": device or "gpu",
+            runs.append({"at": time.strftime("%Y-%m-%d %H:%M:%S"), "analyze_fps": fps,
+                         "device": "cpu" if device == "cpu" else "gpu",
                          "exit_code": child.returncode, "cpu_before_pct": before, "cores": round(cores, 2),
                          "drop_rate": [m["drop_rate"] for m in metrics], "events": [m["events"] for m in metrics],
-                         "inference_errors": [m["inference_errors"] for m in metrics],
+                         **{k: [m[k] for m in metrics]
+                            for k in ("inference_errors", "frame_errors", "analyzer_errors")},
                          "evidence": Counter(f"{e['event_type']}/{e.get('image_status')}/{e.get('clip_status')}"
                                              for e in items)})
             print({k: v for k, v in runs[-1].items() if k != "at"}, flush=True)

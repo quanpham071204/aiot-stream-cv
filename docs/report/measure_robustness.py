@@ -45,8 +45,8 @@ with tempfile.TemporaryDirectory() as tmp:
     env = {**os.environ, "PYTHONPATH": tmp, "PYTHONDONTWRITEBYTECODE": "1"}
 
     def tests(*args):
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", *args], cwd=tmp,
-                           env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=line", *args],
+                           cwd=tmp, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
         return r.returncode, r.stdout.strip().splitlines()
 
     rounds = ("tests/test_cv_review4.py", "tests/test_cv_review5.py")
@@ -67,7 +67,8 @@ with tempfile.TemporaryDirectory() as tmp:
         code, lines = tests("-x", *rounds)
         f.write_text(good, encoding="utf-8")
         failed = next((x.split(" - ")[0] for x in lines if x.startswith("FAILED")), None)
-        out["faults"].append({"file": name, "removed": a.strip()[:60], "caught": code == 1, "by": failed})
-        print("caught" if code == 1 else "MISSED", name, failed, flush=True)
+        why = next((x.split(": ", 1)[-1][:160] for x in lines if re.search(r"\.py:\d+: ", x)), None)
+        out["faults"].append({"file": name, "removed": a.strip()[:60], "caught": code == 1, "by": failed, "why": why})
+        print("caught" if code == 1 else "MISSED", name, failed, "|", why, flush=True)
 out["caught"] = sum(f["caught"] for f in out["faults"])
 (Path(__file__).parent / "logs" / "robustness.json").write_text(json.dumps(out, indent=1), encoding="utf-8")

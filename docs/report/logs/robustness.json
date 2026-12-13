@@ -5,97 +5,113 @@
    "file": "aiot/pipeline.py",
    "removed": "**(self._partial or {})}",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_failed_frame_keeps_the_measurements_already_made"
+   "by": "FAILED tests/test_cv_review5.py::test_failed_frame_keeps_the_measurements_already_made",
+   "why": "KeyError: 'analyzers'"
   },
   {
    "file": "aiot/events.py",
    "removed": "if event[\"event_id\"] not in seen:",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_event_written_twice_is_listed_once"
+   "by": "FAILED tests/test_cv_review5.py::test_event_written_twice_is_listed_once",
+   "why": "assert 2 == 1"
   },
   {
    "file": "aiot/api.py",
    "removed": "json.dumps(finite(obj)",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_api_sends_valid_json_and_hides_unfinished_clips"
+   "by": "FAILED tests/test_cv_review5.py::test_api_sends_valid_json_and_hides_unfinished_clips",
+   "why": "AssertionError: NaN is not valid JSON"
   },
   {
    "file": "aiot/api.py",
    "removed": "events = finite(",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_api_sends_valid_json_and_hides_unfinished_clips"
+   "by": "FAILED tests/test_cv_review5.py::test_api_sends_valid_json_and_hides_unfinished_clips",
+   "why": "AssertionError: Infinity is not valid JSON"
   },
   {
    "file": "aiot/analyzers/overflow.py",
    "removed": "self._streak, self._high_t0, self._high_t = 0, None, None",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_one_hidden_frame_breaks_the_confirmation[values0-False]"
+   "by": "FAILED tests/test_cv_review5.py::test_one_hidden_frame_breaks_the_confirmation[values0-False]",
+   "why": "assert (2 == 4)"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "self.clips.finish_due(t)            # a",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_clip_is_closed_while_frames_cannot_be_stored[encoder]"
+   "by": "FAILED tests/test_cv_review5.py::test_clip_is_closed_while_frames_cannot_be_stored[encoder]",
+   "why": "assert [] == [3]"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "(result_t is None or outdated)",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_detection_from_before_a_resolution_change"
+   "by": "FAILED tests/test_cv_review5.py::test_detection_from_before_a_resolution_change",
+   "why": "AssertionError: assert ('ok' == 'waiting'"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "None if outdated else annotated",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_detection_from_before_a_resolution_change"
+   "by": "FAILED tests/test_cv_review5.py::test_detection_from_before_a_resolution_change",
+   "why": "AssertionError: assert ('zone_intrusion' == 'zone_intrusion'"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "if background and (result_t is None or outdated)",
    "caught": true,
-   "by": "FAILED tests/test_cv_review4.py::test_observation_before_and_after_a_slow_detector"
+   "by": "FAILED tests/test_cv_review4.py::test_observation_before_and_after_a_slow_detector",
+   "why": "AssertionError: assert ('ok' == 'waiting'"
   },
   {
    "file": "aiot/stream.py",
    "removed": "t0 -= wait",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_video_goes_on_at_its_pace_after_the_computer_slept"
+   "by": "FAILED tests/test_cv_review5.py::test_video_goes_on_at_its_pace_after_the_computer_slept",
+   "why": "assert [0.0, 0.0, 0.0, 0.0] == [0.5, 0.5, 0.5, 0.5]"
   },
   {
    "file": "aiot/events.py",
    "removed": "[:60]",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_long_source_id_keeps_its_picture"
+   "by": "FAILED tests/test_cv_review5.py::test_long_source_id_keeps_its_picture",
+   "why": "AssertionError: assert ('failed' == 'ready'"
   },
   {
    "file": "aiot/events.py",
    "removed": "if ours and measured else",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_correcting_the_clock_changes_no_evidence_age[-59]"
+   "by": "FAILED tests/test_cv_review5.py::test_correcting_the_clock_changes_no_evidence_age[-59]",
+   "why": "assert 0 == 1"
   },
   {
    "file": "aiot/events.py",
    "removed": "(not ours, age,",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_correcting_the_clock_changes_no_evidence_age[-59]"
+   "by": "FAILED tests/test_cv_review5.py::test_correcting_the_clock_changes_no_evidence_age[-59]",
+   "why": "assert 0 == 1"
   },
   {
    "file": "aiot/events.py",
    "removed": "m.get(\"clip_status\") not in told",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_failed_clip_state_is_the_last_to_be_given_up"
+   "by": "FAILED tests/test_cv_review5.py::test_failed_clip_state_is_the_last_to_be_given_up",
+   "why": "AssertionError: assert 'interrupted' == 'failed'"
   },
   {
    "file": "aiot/evidence.py",
    "removed": "th.join(timeout=max(0.0, end - time.monotonic()))",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_shutdown_waits_for_the_encoder"
+   "by": "FAILED tests/test_cv_review5.py::test_shutdown_waits_for_the_encoder",
+   "why": "AssertionError: assert [] == ['a.mp4']"
   },
   {
    "file": "aiot/pipeline.py",
    "removed": "clip_name=clip, step=step)",
    "caught": true,
-   "by": "FAILED tests/test_cv_review5.py::test_event_id_and_times_agree_when_the_clock_is_set_while_saving[clip]"
+   "by": "FAILED tests/test_cv_review5.py::test_event_id_and_times_agree_when_the_clock_is_set_while_saving[clip]",
+   "why": "AssertionError: assert '20270115T150001' == '20270115T160001'"
   }
  ],
  "random": "300 passed, 14 deselected",

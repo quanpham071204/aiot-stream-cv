@@ -1,16 +1,16 @@
 [
  {
-  "at": "2026-12-14 00:05:14",
+  "at": "2026-12-14 00:51:08",
   "analyze_fps": null,
   "device": "gpu",
   "exit_code": 0,
-  "cpu_before_pct": 37.0,
-  "cores": 3.46,
+  "cpu_before_pct": 64.1,
+  "cores": 5.02,
   "drop_rate": [
-   0.729,
-   0.875,
+   0.688,
    0.804,
-   0.812
+   0.762,
+   0.662
   ],
   "events": [
    {
@@ -25,7 +25,7 @@
     "source_ended": 1
    },
    {
-    "foreign_object": 1,
+    "foreign_object": 2,
     "source_ended": 1
    }
   ],
@@ -35,65 +35,35 @@
    0,
    0
   ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
   "evidence": {
    "source_ended/none/none": 4,
-   "foreign_object/ready/ready": 1,
+   "foreign_object/ready/ready": 2,
    "overflow/ready/ready": 2
   }
  },
  {
-  "at": "2026-12-14 00:05:44",
+  "at": "2026-12-14 00:51:40",
   "analyze_fps": 2,
   "device": "gpu",
   "exit_code": 0,
-  "cpu_before_pct": 40.5,
-  "cores": 3.92,
+  "cpu_before_pct": 29.7,
+  "cores": 4.47,
   "drop_rate": [
-   0.208,
-   0.75,
-   0.321,
-   0.496
-  ],
-  "events": [
-   {
-    "overflow": 1,
-    "source_ended": 1
-   },
-   {
-    "source_ended": 1
-   },
-   {
-    "overflow": 1,
-    "source_ended": 1
-   },
-   {
-    "foreign_object": 1,
-    "source_ended": 1
-   }
-  ],
-  "inference_errors": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "evidence": {
-   "source_ended/none/none": 4,
-   "foreign_object/ready/ready": 1,
-   "overflow/ready/ready": 2
-  }
- },
- {
-  "at": "2026-12-14 00:06:12",
-  "analyze_fps": 2,
-  "device": "cpu",
-  "exit_code": 0,
-  "cpu_before_pct": 43.0,
-  "cores": 5.18,
-  "drop_rate": [
-   0.129,
-   0.233,
-   0.254,
+   0.108,
+   0.275,
+   0.192,
    0.125
   ],
   "events": [
@@ -109,7 +79,7 @@
     "source_ended": 1
    },
    {
-    "foreign_object": 1,
+    "foreign_object": 3,
     "source_ended": 1
    }
   ],
@@ -119,107 +89,35 @@
    0,
    0
   ],
-  "evidence": {
-   "source_ended/none/none": 4,
-   "foreign_object/ready/ready": 1,
-   "overflow/ready/ready": 2
-  }
- },
- {
-  "at": "2026-12-14 00:06:37",
-  "analyze_fps": null,
-  "device": "gpu",
-  "exit_code": 0,
-  "cpu_before_pct": 20.8,
-  "cores": 5.42,
-  "drop_rate": [
-   0.675,
-   0.804,
-   0.758,
-   0.646
-  ],
-  "events": [
-   {
-    "overflow": 1,
-    "source_ended": 1
-   },
-   {
-    "source_ended": 1
-   },
-   {
-    "overflow": 1,
-    "source_ended": 1
-   },
-   {
-    "foreign_object": 2,
-    "source_ended": 1
-   }
-  ],
-  "inference_errors": [
+  "frame_errors": [
    0,
    0,
    0,
    0
   ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
   "evidence": {
    "source_ended/none/none": 4,
-   "foreign_object/ready/ready": 2,
+   "foreign_object/ready/ready": 3,
    "overflow/ready/ready": 2
   }
  },
  {
-  "at": "2026-12-14 00:07:08",
-  "analyze_fps": 2,
-  "device": "gpu",
-  "exit_code": 0,
-  "cpu_before_pct": 19.8,
-  "cores": 3.34,
-  "drop_rate": [
-   0.117,
-   0.296,
-   0.204,
-   0.142
-  ],
-  "events": [
-   {
-    "overflow": 1,
-    "source_ended": 1
-   },
-   {
-    "source_ended": 1
-   },
-   {
-    "overflow": 1,
-    "source_ended": 1
-   },
-   {
-    "foreign_object": 2,
-    "source_ended": 1
-   }
-  ],
-  "inference_errors": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "evidence": {
-   "source_ended/none/none": 4,
-   "foreign_object/ready/ready": 2,
-   "overflow/ready/ready": 2
-  }
- },
- {
-  "at": "2026-12-14 00:07:35",
+  "at": "2026-12-14 00:52:12",
   "analyze_fps": 2,
   "device": "cpu",
   "exit_code": 0,
-  "cpu_before_pct": 25.0,
-  "cores": 5.53,
+  "cpu_before_pct": 32.6,
+  "cores": 2.78,
   "drop_rate": [
-   0.121,
-   0.225,
+   0.154,
    0.208,
+   0.35,
    0.113
   ],
   "events": [
@@ -245,6 +143,18 @@
    0,
    0
   ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
   "evidence": {
    "source_ended/none/none": 4,
    "foreign_object/ready/ready": 1,
@@ -252,16 +162,178 @@
   }
  },
  {
-  "at": "2026-12-14 00:08:00",
+  "at": "2026-12-14 00:52:38",
   "analyze_fps": null,
   "device": "gpu",
   "exit_code": 0,
-  "cpu_before_pct": 21.5,
-  "cores": 5.27,
+  "cpu_before_pct": 23.7,
+  "cores": 4.56,
   "drop_rate": [
-   0.679,
+   0.675,
+   0.808,
+   0.767,
+   0.667
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "foreign_object": 2,
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "foreign_object/ready/ready": 2,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:53:16",
+  "analyze_fps": 2,
+  "device": "gpu",
+  "exit_code": 0,
+  "cpu_before_pct": 89.2,
+  "cores": 3.6,
+  "drop_rate": [
+   0.163,
+   0.575,
+   0.304,
+   0.329
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "foreign_object": 2,
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "foreign_object/ready/ready": 2,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:53:49",
+  "analyze_fps": 2,
+  "device": "cpu",
+  "exit_code": 0,
+  "cpu_before_pct": 33.6,
+  "cores": 1.99,
+  "drop_rate": [
+   0.438,
+   0.304,
+   0.583,
+   0.175
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "foreign_object": 1,
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "foreign_object/ready/ready": 1,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:54:13",
+  "analyze_fps": null,
+  "device": "gpu",
+  "exit_code": 0,
+  "cpu_before_pct": 37.6,
+  "cores": 4.97,
+  "drop_rate": [
+   0.696,
    0.812,
-   0.762,
+   0.775,
    0.675
   ],
   "events": [
@@ -287,6 +359,18 @@
    0,
    0
   ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
   "evidence": {
    "source_ended/none/none": 4,
    "foreign_object/ready/ready": 2,
@@ -294,17 +378,17 @@
   }
  },
  {
-  "at": "2026-12-14 00:08:31",
+  "at": "2026-12-14 00:54:46",
   "analyze_fps": 2,
   "device": "gpu",
   "exit_code": 0,
-  "cpu_before_pct": 39.2,
-  "cores": 3.61,
+  "cpu_before_pct": 18.5,
+  "cores": 4.18,
   "drop_rate": [
-   0.113,
-   0.367,
-   0.196,
-   0.158
+   0.154,
+   0.537,
+   0.267,
+   0.3
   ],
   "events": [
    {
@@ -329,6 +413,18 @@
    0,
    0
   ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
   "evidence": {
    "source_ended/none/none": 4,
    "foreign_object/ready/ready": 2,
@@ -336,17 +432,69 @@
   }
  },
  {
-  "at": "2026-12-14 00:08:58",
+  "at": "2026-12-14 00:55:11",
   "analyze_fps": 2,
   "device": "cpu",
   "exit_code": 0,
-  "cpu_before_pct": 16.7,
-  "cores": 5.48,
+  "cpu_before_pct": 44.9,
+  "cores": 4.01,
   "drop_rate": [
-   0.117,
-   0.204,
-   0.212,
-   0.108
+   0.742,
+   0.296,
+   0.875,
+   0.146
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:55:36",
+  "analyze_fps": null,
+  "device": "gpu",
+  "exit_code": 0,
+  "cpu_before_pct": 30.4,
+  "cores": 4.66,
+  "drop_rate": [
+   0.717,
+   0.838,
+   0.787,
+   0.721
   ],
   "events": [
    {
@@ -370,6 +518,286 @@
    0,
    0,
    0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "foreign_object/ready/ready": 1,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:56:11",
+  "analyze_fps": 2,
+  "device": "gpu",
+  "exit_code": 0,
+  "cpu_before_pct": 42.9,
+  "cores": 3.53,
+  "drop_rate": [
+   0.133,
+   0.5,
+   0.254,
+   0.254
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "foreign_object": 3,
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "foreign_object/ready/ready": 3,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:56:38",
+  "analyze_fps": 2,
+  "device": "cpu",
+  "exit_code": 0,
+  "cpu_before_pct": 65.2,
+  "cores": 4.55,
+  "drop_rate": [
+   0.196,
+   0.287,
+   0.317,
+   0.154
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:57:03",
+  "analyze_fps": null,
+  "device": "gpu",
+  "exit_code": 0,
+  "cpu_before_pct": 62.4,
+  "cores": 5.2,
+  "drop_rate": [
+   0.688,
+   0.808,
+   0.767,
+   0.662
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "foreign_object": 2,
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "foreign_object/ready/ready": 2,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:57:34",
+  "analyze_fps": 2,
+  "device": "gpu",
+  "exit_code": 0,
+  "cpu_before_pct": 12.4,
+  "cores": 4.44,
+  "drop_rate": [
+   0.108,
+   0.229,
+   0.196,
+   0.125
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "foreign_object": 2,
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
+  ],
+  "evidence": {
+   "source_ended/none/none": 4,
+   "foreign_object/ready/ready": 2,
+   "overflow/ready/ready": 2
+  }
+ },
+ {
+  "at": "2026-12-14 00:58:01",
+  "analyze_fps": 2,
+  "device": "cpu",
+  "exit_code": 0,
+  "cpu_before_pct": 17.8,
+  "cores": 5.69,
+  "drop_rate": [
+   0.125,
+   0.258,
+   0.233,
+   0.121
+  ],
+  "events": [
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "source_ended": 1
+   },
+   {
+    "overflow": 1,
+    "source_ended": 1
+   },
+   {
+    "foreign_object": 1,
+    "source_ended": 1
+   }
+  ],
+  "inference_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "frame_errors": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "analyzer_errors": [
+   {},
+   {},
+   {},
+   {}
   ],
   "evidence": {
    "source_ended/none/none": 4,
