@@ -113,7 +113,7 @@ not hold up the others. The numbers are the steps of Table~\ref{tab:cv-steps}.}
 \toprule
  & Step & Input & Output & Built on \\
 \midrule
-1 & Stream & camera, RTSP or file & frame with capture time & bounded queue \\
+1 & Stream & camera, network stream (RTSP) or file & frame with capture time & bounded queue \\
 2 & Stabilisation & frame & frame on the grid of the first one & ORB, RANSAC \\
 3 & Foam & stabilised frame & coverage in \%, foam mask & HSV, Otsu, top-hat \\
 4 & Water colour & frame, foam mask & colour name, $L^*a^*b^*$ & CIELAB, von Kries \\
@@ -135,8 +135,7 @@ counts frames must be rewritten to count \emph{seconds}. That theme returns in t
 \paragraph{Rules or a neural network?} A segmentation network such as U-Net~\cite{unet} is the usual choice for foam,
 but it
 needs many labelled images of the target scene. The project had 29 photographs of real tanks with visual estimates, and
-seven hand-painted frames. With so little data a network could not be trained and, more importantly, could not be
-checked.
+seven hand-painted frames. That is too little to train a network from scratch and, more importantly, too little to check how well it generalises.
 Foam, colour and overflow therefore use configurable image processing rules, where every threshold has a meaning that
 can be
 explained and adjusted on site. Floating objects have no simple visual rule, so step~6 uses a trained detector.
@@ -186,9 +185,7 @@ the surface refinement was tuned, and 15 held-out photos.
 \paragraph{Labels.} Two kinds of label are used, and they are not equally good.
 \emph{Visual labels} are estimates of the coverage made by eye by the AI assistant used in the project: six times per
 clip,
-and once per photo. Two such estimates of the same photos differed by 6.9 points on average, which gives the scale of
-their
-noise. \emph{Hand masks} are painted pixel by pixel by the author, one frame (at 6.5\,s) of each of the seven test
+and once per photo. Two such estimates of the same photos, one of the whole picture and one of the tank region only, differed by 6.9 points on average, which gives an idea of their noise. \emph{Hand masks} are painted pixel by pixel by the author, one frame (at 6.5\,s) of each of the seven test
 clips that
 contain foam. The painting rules are written in \texttt{testset/README.md}; later masks should follow the same rules.
 
@@ -868,7 +865,7 @@ would come at 4.88 and 5.88\,s.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\linewidth]{step_overflow.jpg}
+\includegraphics[width=0.85\linewidth]{step_overflow.jpg}
 \caption{Overflow on the development clips. Top: the floor zone of clip~3, with changed pixels in orange. Bottom: the
 changed ratio; the grey band lies between the two thresholds and dashed lines mark the alarms.}
 \label{fig:cv-ovf}
@@ -877,7 +874,9 @@ changed ratio; the grey band lies between the two thresholds and dashed lines ma
 \paragraph{Limits.} No test clip contains a spill, so overflow has no test-set result yet. A change is only seen where
 the brightness changes: in Figure~\ref{fig:cv-ovf} the pale foam on the pale floor is hardly marked, and it is the
 wet, darker concrete around it that raises the alarm. The zone must be dry at start-up. A person, a shadow or a lamp
-that covers 15\,\% of the zone for half a second raises a false alarm at 2 frames per second. A change that stays
+that covers 15\,\% of the zone can raise a false alarm at 2 frames per second once it stays for more than half a
+second, and normally does when it stays for longer than one. In the same way, a real spill that is gone within about a
+second can be missed. A change that stays
 below 30 grey levels while it spreads is absorbed into
 the reference.
 
@@ -891,7 +890,7 @@ recognise them, and must report each one once, not once per frame.
 convolutional network and returns
 boxes, each with a class and a confidence. The smallest YOLOv8~\cite{yolov8} variant is used, because it also has to
 run without a GPU. Its weights were trained on a public set of 1\,577 pictures of floating
-waste in turbid rivers~\cite{floatingwaste}, with a validation mAP$_{50}$ of 0.417 at 640 pixels. Fine-tuning on
+waste in turbid rivers~\cite{floatingwaste}, with a validation mAP$_{50}$ (mean average precision, a box counting as correct from an overlap of 0.5) of 0.417 at 640 pixels. Fine-tuning on
 pictures of tanks is the task of another team member (Dat).
 
 \paragraph{Theory: tracking.} A detector has no memory: the bottle in frame 100 and the bottle in frame 101 are two
@@ -920,7 +919,7 @@ newest frame; older waiting frames are replaced. Each result is used once, with 
 computed on. Otherwise one slow detection, shown on many frames, would be counted as an object that stayed for a
 second.
 
-\begin{figure}[H]
+\begin{figure}[tb]
 \centering
 \includegraphics[width=\linewidth]{step_objects.jpg}
 \caption{The five events on development clip~4 before the foam filter, with the confidence and the share of foam in
@@ -963,9 +962,9 @@ grey). An \emph{event} is something that happened once and must not be lost. The
 JSON object per line.
 
 \paragraph{Evidence.} An alert must show what happened \emph{before} it. The pipeline keeps the last seconds of
-annotated video in memory as JPEG pictures. When an event fires, a snapshot is stored at once, and the clip is
-completed with the following 3\,s and encoded in the background. An event looks like this:
+annotated video in memory as JPEG pictures. When an event fires, a snapshot is stored at once, and the clip is completed with the next seconds (3\,s here, configurable) and encoded in the background. An event looks like this:
 
+\noindent\begin{minipage}{\linewidth}
 \begin{small}
 \begin{verbatim}
 {"event_id": "gemini3_tran_be-20261213T135217-a1b2c3",
@@ -977,11 +976,11 @@ completed with the following 3\,s and encoded in the background. An event looks 
  "evidence_clip": "evidence/gemini3_tran_be-20261213T135217-a1b2c3.mp4"}
 \end{verbatim}
 \end{small}
+\end{minipage}
 
 \paragraph{Interface.} Table~\ref{tab:cv-api} lists the routes. The fields are fixed in
 \texttt{docs/data-contract.md}, which the backend and the dashboard build on. One rule of that contract deserves
-emphasis: a value whose \texttt{status} is not \texttt{ok} means \emph{unknown}. A dashboard must never show it as
-0\,\% foam or as ``no overflow''.
+emphasis: a value whose \texttt{status} is not \texttt{ok} means \emph{unknown}. A dashboard must never show it as 0\,\% foam or as ``no overflow''. When a camera is lost its last values also stay in \texttt{/observations}, so their time and \texttt{/health} must be checked.
 
 \begin{table}[htbp]
 \centering
@@ -1026,8 +1025,7 @@ the dashboard can show which tank overflows and how much foam it has.
 
 The function was checked on development clip~3, with the surface cut into two halves as if they were two tanks. Both
 reported their own coverage (A 52--56\,\%, B 50--67\,\% over the clip). The spill raised exactly one event, tagged
-with tank B and the floor zone, and the zone on the back wall stayed quiet. Each foam analyzer took
-12--16\,ms per analysed frame. This checks the bookkeeping, not the accuracy: no video of two real tanks was available.
+with tank B and the floor zone, and the zone on the back wall stayed quiet. The two foam analyzers took 15.5 and 15.1\,ms per analysed frame (medians). This checks the bookkeeping, not the accuracy: no video of two real tanks was available.
 
 \section{Performance of the whole pipeline}
 \label{sec:cv-perf}
@@ -1117,8 +1115,9 @@ All ten runs raised the overflow event on clips 1 and 3 exactly once, and clip~4
 frame analysed and 2--3 at the lower rate, probably because the detector is offered more frames when the analyzers
 need less time: 192--211 of the 240 frames of clip~4 went through the pipeline, against 62--97. A
 dropped
-frame costs smoothness in the preview and in the evidence clip. It matters to the analyzers only when a gap in the
-stream is longer than the time between two analysed frames.
+frame costs smoothness in the preview and in the evidence clip. For the
+analyzers even one dropped frame can move the next analysed frame, and those after it, to a later moment. A spill that
+stays is then still reported within the bound of Section~\ref{sec:cv-overflow}, but a short disturbance can be missed.
 
 \paragraph{A busier computer, and no GPU.} A second series of five runs per setting, on 14/12, also recorded the
 processor time of the service (\texttt{measure\_load.py}). Other programs were now using 15--52\,\% of the processor before the runs. Table~\ref{tab:cv-load} gives the results; 4\,s
@@ -1175,12 +1174,12 @@ Wrong configuration & The service refuses to start and names the option; a missp
 \end{tabular}
 \end{table}
 
-\paragraph{Verification.} The subsystem has 488 automated tests, of which 485 run by default and three need the demo
+\paragraph{Verification.} The subsystem has 489 automated tests, of which 486 run by default and three need the demo
 clips. They include unit tests for each analyzer, end-to-end runs on synthetic video, and a test for each fault found
 in five rounds of review. In those rounds the code was read and attacked independently, partly with
 the help of AI assistants, and each confirmed fault was first reproduced by a failing test and then fixed. Typical
 finds were a spill confirmed by counting one late detection several times, the stabiliser's black border read as a
-spill, and an alarm lost when the disk was full. The last round found 12 faults, so the absence of further ones cannot
+spill, and an alarm lost when the disk was full. The last round still found faults, so the absence of further ones cannot
 be claimed.
 
 Two checks go beyond fixed cases. A randomised test mixes clock jumps, detector faults, unusable boxes and a full
@@ -1213,7 +1212,7 @@ FR6 interface & met & Contract and tests; used by the backend of the project. \\
 NFR1 rate & partly met & At 2 frames per second three of four sources are under 20\,\% in the first series, two of four on a busier computer. \\
 NFR2 camera & met on one clip & Pan and zoom on clip~10; no parallax. \\
 NFR3 failures & met & Table~\ref{tab:cv-fail}. \\
-NFR4 reproducible & met & Fixed split, scripts and stored logs. Labels, the moment a spill arrives and the count of distinct objects were read by eye. The clips are not fully blind. \\
+NFR4 reproducible & met & Fixed split, scripts and stored logs. Labels, the moment a spill arrives and the count of distinct objects were read by eye. The clips are not fully blind. The 29 photos and the model weights are not in the repository. \\
 NFR5 no GPU & partly met & Four sources with the GPU hidden: no errors, all overflows reported; median drop 12--40\,\%, and fewer object events. Not tried on a computer without a GPU. \\
 \bottomrule
 \end{tabular}
@@ -1225,6 +1224,7 @@ they are not a promise for a plant.
 
 \paragraph{Next steps.} In order of expected gain:
 \begin{enumerate}
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
   \item \textbf{Real video} from the partner plant, with a photo of the clean tank and a grey card in view. Only this
   gives an independent test, also of overflow.
   \item \textbf{A detector trained on tanks}, with foam and pipes as negative examples.
