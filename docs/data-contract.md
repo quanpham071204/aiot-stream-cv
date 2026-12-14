@@ -153,7 +153,7 @@ the planned management backend rather than rely on full JSONL scans/exports in m
 | `state` | `connecting`, `running`, `reconnecting`, `ended` or `stopped` |
 | `healthy` | `running` and last frame at most `stale_after_s` old |
 | `fps` | input frame rate (exponential moving average) |
-| `processing_fps` | frames per second through detection and rules |
+| `processing_fps` | frames per second finished by the pipeline, averaged over the last frames |
 | `frames_received`, `frames_dropped`, `buffered` | ingest counters; drops happen when inference is slower than the source |
 | `reconnects`, `last_error` | reconnect attempts and the most recent failure |
 | `last_frame_age_s` | seconds since the last frame |

@@ -373,8 +373,9 @@ class SourcePipeline:
         """Bookkeeping for every frame shown (analysed or not); returns its latency in ms."""
         done = now()
         if self._last_done is not None and done > self._last_done:
-            inst = 1.0 / (done - self._last_done)
-            self.processing_fps = 0.9 * self.processing_fps + 0.1 * inst if self.processing_fps else inst
+            # average the time per frame, not its inverse: frames finished in a burst would give far too high a rate
+            dt = done - self._last_done
+            self.processing_fps = 1.0 / (0.95 / self.processing_fps + 0.05 * dt) if self.processing_fps else 1.0 / dt
         self._last_done = done
         latency_ms = max(0.0, (done - pkt.received_at) * 1000)
         self.frames_processed += 1

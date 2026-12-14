@@ -243,8 +243,8 @@ class StreamSource:
         if self._last_frame_mono is not None:
             dt = mono - self._last_frame_mono
             if dt > 0:
-                inst = 1.0 / dt
-                self._fps_ema = inst if self._fps_ema is None else 0.9 * self._fps_ema + 0.1 * inst
+                # average the time per frame, not its inverse: a burst would give far too high a rate
+                self._fps_ema = 1.0 / dt if self._fps_ema is None else 1.0 / (0.95 / self._fps_ema + 0.05 * dt)
         self.last_frame_at, self._last_frame_mono = t, mono
         self.frames_received += 1
         self._seq += 1

@@ -89,6 +89,21 @@ def test_video_keeps_its_pace_after_the_clock_goes_back(tmp_path, monkeypatch):
     assert sent[1:] == pytest.approx([500.0 + 0.05 * k for k in range(1, 10)])
 
 
+def test_frame_rates_are_not_inflated_by_bursts(tmp_path, monkeypatch):
+    """24 frames per second that arrive, and are finished, in pairs: 5 ms apart, then a longer pause."""
+    p = pipeline(tmp_path, [])
+    mono = [500.0]
+    with monkeypatch.context() as m:
+        m.setattr(time, "monotonic", lambda: mono[0])
+        for k in range(400):
+            mono[0] += 0.005 if k % 2 else 2 / 24 - 0.005
+            p.source._push(image(), mono[0])
+            p._frame_done(None, p.source._buf[-1])
+        health = p.health()
+    assert health["processing_fps"] == pytest.approx(24, abs=1.5)
+    assert health["fps"] == pytest.approx(24, abs=1.5)
+
+
 def test_never_connected_camera_is_reported_after_the_clock_goes_back(tmp_path, monkeypatch):
     source = StreamSource("camera", "rtsp://unused", open_fn=lambda _: None, reconnect_initial_s=0.05)
     p = SourcePipeline(source, NullTracker(), [], EventStore(tmp_path), offline_grace_s=0.2)
