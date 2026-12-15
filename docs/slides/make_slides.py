@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (the speaker notes are prose)
-"""Builds docs/slides/cv_slides_v3.pptx, the talk about the CV part. Its numbers come from docs/report/cv_chapter.tex.
+"""Builds docs/slides/cv_slides_draft.pptx, the talk about the CV part. Its numbers come from docs/report/cv_chapter.tex.
 
     python docs/slides/make_slides.py      (from aiot-stream-cv/; needs python-pptx)
 """
@@ -391,5 +391,5 @@ card(s, 6.9, 4.6, 5.8, 1.5, "The picture is decoded and stabilised once. Each fo
 
 prs.core_properties.title = "Reading a wastewater tank from video"
 prs.core_properties.author = "Pham Anh Quan"
-prs.save(ROOT / "docs/slides/cv_slides_v3.pptx")
+prs.save(ROOT / "docs/slides/cv_slides_draft.pptx")
 print(len(prs.slides), "slides")

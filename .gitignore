@@ -14,3 +14,12 @@ output/
 *.pt
 data/*.avi
 data/*.mp4
+
+# LaTeX side files and the Overleaf pack (rebuilt by docs/report/make_overleaf.py)
+docs/report/*.aux
+docs/report/*.bbl
+docs/report/*.blg
+docs/report/*.fdb_latexmk
+docs/report/*.fls
+docs/report/*.out
+docs/report/cv_overleaf.zip

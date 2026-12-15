@@ -1,9 +1,13 @@
-# Corrections for the presentation
+# Slides of the CV part
 
-**Present `dot_v5.pptx`** (v3 reworded and checked by a second reviewer). `cv_slides_v3.pptx` is built by `make_slides.py`, follows the order of the report chapter and uses its
-final numbers. The notes below concern the older `cv_slides_v2.pptx` and the recorded videos.
+- **`cv_slides.pptx`: the deck to present** (16 slides and 4 backup slides, speaker notes in English). It is the
+  draft below, reworded and checked against the report chapter by a second reviewer.
+- `cv_slides_draft.pptx`: built by `python docs/slides/make_slides.py` (drawing helpers in `slide_kit.py`). Its
+  numbers come from `docs/report/cv_chapter.tex`. Rebuilding it does not change `cv_slides.pptx`.
+- `cv_step1_stream.mp4` … `cv_step5_overflow.mp4`, `cv_dataflow_animation.mp4`, `cv_workflow_tutorial.mp4`: recorded
+  explanation videos from 11–12 December. They show earlier numbers; read them with the notes below.
 
-In `cv_slides_v2.pptx`, slides 4, 6, 7, 8, 9, 11, 13 and 14 were updated. The remaining slides and recorded videos retain their original content.
+## Notes for the recorded videos
 
 - For foam results (step 3), distinguish 41 visual estimates from seven manually drawn masks. Report 5.6 points on the combined full-rate evaluation and 5.0 on masks alone. Clip IDs in the historical foam overlay start at 1 for g05.
 - For water colour (step 4), the black-border example illustrates earlier behaviour. The current pipeline excludes the invalid warp region. A wall patch was used in simulation. A real grey card has yet to be evaluated.
