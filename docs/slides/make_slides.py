@@ -239,6 +239,8 @@ and pairs boxes by overlap. Then a rule decides: an object that stays in the tan
 This is the weakest step and I want to say so. The model was trained on river pictures. It finds 4 of about 10 objects. The
 foam filter, meant to remove false detections, removed two real objects and no false one on our data, so it should go when
 the new model comes. Dat is training a model on tank pictures; it fits into the same place without other changes.
+The two false events come from a replay that refreshes the stabiliser and foam mask on every frame. With the rate in use,
+2 frames per second, the box on clip 8 does not pass, so there is one false event; the same each of three runs.
 Depth: why not run the detector at 2 frames per second too? We tried. It still found boxes in 14 of 19 frames, but there
 was no event at all. The likely reason: after half a second the object has moved and turned too far, and the tracker cannot
 link the boxes.""")
