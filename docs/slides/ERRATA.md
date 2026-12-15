@@ -1,6 +1,6 @@
 # Corrections for the presentation
 
-**Present `cv_slides_v3.pptx`.** It is built by `make_slides.py`, follows the order of the report chapter and uses its
+**Present `dot_v5.pptx`** (v3 reworded and checked by a second reviewer). `cv_slides_v3.pptx` is built by `make_slides.py`, follows the order of the report chapter and uses its
 final numbers. The notes below concern the older `cv_slides_v2.pptx` and the recorded videos.
 
 In `cv_slides_v2.pptx`, slides 4, 6, 7, 8, 9, 11, 13 and 14 were updated. The remaining slides and recorded videos retain their original content.
