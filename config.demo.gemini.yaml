@@ -141,7 +141,7 @@ sources:
 model:
   enabled: true
   async: true
-  weights: models/rac-noi/rac-noi_n640.pt   # floating-waste model (not in git: ask Dat, see models/rac-noi/README.md)
+  weights: models/rac-noi/rac-noi_n640.pt   # floating-waste model (not in git: ask Quan, see models/rac-noi/README.md)
   classes: null
   conf: 0.20                                 # 0.35 caught 2 of ~10 objects in clip 4, 0.20 caught 3, no false alarm
   imgsz: 640
