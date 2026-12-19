@@ -929,8 +929,8 @@ the middle of the box. Tracks 10 and 37 are the same bag.}
 \paragraph{Results.} About ten objects fall from the pipe in clip~4. At a confidence threshold of 0.20 the river model
 raises five events for four different objects: a bottle, a black bag, a yellow lid and a blue glove. The bag is
 reported twice because its track broke and started again under a new identity. The eight test clips contain no object,
-so recall cannot be measured there; they give two false events, a foam clump on clip~5 and a box on clip~8. At the rate in use
-(2 frames per second) the box on clip~8 does not pass, in three runs each: one false event remains.
+so recall cannot be measured there; they give two false events, a foam clump on clip~5 and a box on clip~8. With the foam mask
+updated only twice per second, the rate in use, and the detector still on every frame, the box on clip~8 does not pass, in three runs each: one false event remains.
 
 \paragraph{Is the foam filter worth it?} Not on this data. With and without it, all twelve clips were run on the same
 detections (\texttt{measure\_foam\_filter.py}). The filter removed no false event: both still came, only 0.5\,s
@@ -1213,7 +1213,7 @@ ID & Status & Evidence and what is missing \\
 \midrule
 FR1 foam & \raggedright met on test video & \raggedright Error 5.0 points against 7 hand masks, 5.6 against all labels, 8.3 on 15 held-out real photos. Weak under glare and reflections. \tabularnewline
 FR2 overflow & \raggedright met on dev video & \raggedright 2 of 2 spills, each with picture and video clip; no false alarm on 2 clips. No spill in the test set. \tabularnewline
-FR3 objects & \raggedright partly met & \raggedright 4 of about 10 objects found, 2 after the foam filter (one twice); 2 false events on 8 test clips, 1 at 2 frames per second. \tabularnewline
+FR3 objects & \raggedright partly met & \raggedright 4 of about 10 objects found, 2 after the foam filter (one twice); 2 false events on 8 test clips, 1 with the foam mask updated twice per second. \tabularnewline
 FR4 colour & \raggedright met in simulation & \raggedright Right name on 7 of 8 clips; stable under simulated light only with a reference region. \tabularnewline
 FR5 tanks & \raggedright met & \raggedright Checked on a divided clip, not on two real tanks. \tabularnewline
 FR6 interface & \raggedright met & \raggedright Contract and tests; used by the backend of the project. \tabularnewline

@@ -14,15 +14,14 @@ Measured against the goals of Chapter~\ref{ch:introduction}, the state is as fol
 \begin{itemize}
     \item \textbf{Foam coverage} is measured continuously, with a mean absolute error of 5.0 points against hand-painted
     masks on
-    generated clips and 8.3 points against visual estimates on held-out photographs of real tanks.
+    generated clips and 8.3 points against visual estimates on 15 photographs of real tanks that were not used for tuning.
     \item \textbf{Overflow} was reported for both spills in the development clips, each with a picture and a video clip.
     \item \textbf{Foreign objects} are reported, but only some of them. This goal is partly met.
-    \item \textbf{Water colour} was named correctly on seven of eight test clips. In a simulation of changing light the
-    value stayed stable only with a grey reference surface in the view.
+    \item \textbf{Water colour} was named correctly on seven of eight test clips. Under five simulated changes of the light the name stayed the same when the tank wall served as a grey reference;
+    without a reference it often changed.
     \item \textbf{Storage and alerts} work: in one 12-minute run of the complete system all 100 events reached the
     database and were
-    merged into three alerts. Closing an alert was tested in the backend only; the step of acknowledging has no
-    recorded test.
+    merged into three alerts. Closing an alert was tested in the backend; acknowledging one through the dashboard was not tested.
     \item \textbf{The dashboard} shows the four measurements, the alerts with their evidence and the state of the system.
 \end{itemize}
 

@@ -65,7 +65,8 @@ Clips 1--4
 served to develop the rules and for the demonstration; clips 5--12 are the test set, fixed on 30 November 2026
 (Section~\ref{sec:cv-data}). In runs of the complete system clips 1--4 play in a loop.
 
-\paragraph{Photographs.} 29 pictures of real tanks, 15 of them held out from the development of the foam method.
+\paragraph{Photographs.} 29 pictures of real tanks. Fourteen were used to tune the foam method. The other 15 were not used for tuning, but they were scored
+for each of four candidate versions, so they do not give a fully independent estimate.
 
 \paragraph{Reference values.} Foam coverage is compared with seven masks painted by hand and with 41 visual estimates.
 The visual estimates, also those of the photographs, were made by an AI assistant that looked at the pictures. They are less
@@ -98,11 +99,11 @@ Table~\ref{tab:eval-cv} summarises Section~\ref{ch:quan-cv}, where the methods a
         \midrule
         \raggedright Foam coverage & \raggedright mean absolute error 5.0 points against seven hand masks, 5.6 against
         all 48 labels, 8.3 on
-            15 held-out photographs & \raggedright sun glare and sky reflections \tabularnewline
+            15 photographs not used for tuning & \raggedright sun glare and sky reflections \tabularnewline
         \raggedright Overflow & \raggedright both spills of the development clips reported, no false alarm on the two others
             & \raggedright no spill in the test set \tabularnewline
         \raggedright Floating objects & \raggedright 4 of about 10 objects found in clip~4, 2 after the foam filter; on
-        eight test clips without objects 2 false events with every frame analysed, 1 at 2 frames per second &
+        eight test clips without objects 2 false events with the foam mask updated in every frame, 1 with two updates per second (detector on every frame in both) &
         \raggedright detector trained on rivers \tabularnewline
         \raggedright Water colour & \raggedright right name on 7 of 8 test clips & \raggedright with simulated changes
         of the light, stable only with a grey reference in the view \tabularnewline
@@ -188,9 +189,7 @@ configuration the vision service is therefore the limit. Other hardware was not 
 \paragraph{Update rate.} The database received 188--191 foam readings per tank in the 12 minutes. Divided by the running
 time this is about one every
 3.7\,s, against
-about 3.05\,s in the test of the backend on the other laptop. The backend waits 3\,s between two rounds, so a round
-probably took longer here
-because the processor was almost fully used. At each of the 35 checks the backend, the database and the vision
+about 3.05\,s in the test of the backend on the other laptop. The two tests ran on different computers and do not show the cause of the difference. At each of the 35 checks the backend, the database and the vision
 service reported that they were working, and no error was recorded.
 
 \paragraph{Delay.} The time from the camera to the operator's screen was not measured. The polling periods of the

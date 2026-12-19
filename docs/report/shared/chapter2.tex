@@ -103,7 +103,8 @@ matched only once. Two numbers then summarise a detector:
 \begin{equation}
     \text{precision} = \frac{TP}{TP+FP}, \qquad \text{recall} = \frac{TP}{TP+FN},
 \end{equation}
-where $TP$ are correct detections, $FP$ false alarms and $FN$ missed objects. The average precision (AP) combines both
+where $TP$ is the number of predictions matched to a true box, $FP$ of predictions without a match and $FN$ of true boxes that were
+missed. The average precision (AP) combines both
 over all confidence limits, and the mean over the classes is the mAP; mAP50 means that
 the chosen IoU is 0.50. The same IoU is used for segmentation, with masks instead of boxes.
 
@@ -113,8 +114,7 @@ sharply. This
 
 \subsection{Object Tracking}
 
-A detector treats every frame as if it were the first. The same bottle is therefore detected again in many frames,
-although it is only one event. A tracker predicts where each known object should appear in the next frame and assigns
+A detector treats every frame as if it were the first. The same bottle can therefore be detected in many frames, and these detections must not become separate alarms. A tracker predicts where each known object should appear in the next frame and assigns
 the new
 boxes to the known objects, mostly by overlap. ByteTrack~\cite{bytetrack} also uses the boxes with low confidence in a second
 step, which keeps the identity of an object that is briefly hard to see. Each object gets a number, and rules can refer
@@ -181,10 +181,8 @@ models are trained and tested on open water. None of the work we found deals wit
 
 \section{Summary}
 
-Table~\ref{tab:related} compares the approaches. The choice for this project follows from the data. A segmentation
-network such as
-U-Net~\cite{unet} or SAM2 needs labelled pictures of the target scene, and the team has seven painted masks and 29
-photographs. Foam, colour and overflow are therefore measured with rules whose thresholds have a visible meaning. Only
+Table~\ref{tab:related} compares the approaches. The choice for this project follows from the data. Training a segmentation network such as U-Net~\cite{unet}, or adapting a large one such as SAM2, needs labelled pictures of the
+target scene, and the team has only seven painted masks and 29 photographs. Using SAM2 without any training was not tested here. Foam, colour and overflow are therefore measured with rules whose thresholds have a visible meaning. Only
 floating
 objects, for which no rule exists, use a trained network. What this project adds is the combination: four measurements
 from one video, an
