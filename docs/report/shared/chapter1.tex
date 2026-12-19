@@ -1,0 +1,66 @@
+
+\chapter{Introduction}
+\label{ch:introduction}
+
+\section{Problem Statement}
+
+Wastewater treatment plants clean water with living sludge. In the widely used activated sludge process, air is blown
+through a tank so that microorganisms can break down the pollution. The surface of such a tank tells an experienced
+operator a good deal. A stable layer of foam is a frequent problem that raises the operating cost and lowers the
+performance of the process~\cite{stratton}. A change in the colour of the water can point to a change in the sludge or in
+the incoming water. Liquid or foam that runs over the wall dirties the walkways and leaves the tank untreated. Bottles,
+bags and other waste that drift on the surface can block equipment.
+
+Today these signs are mostly checked by a person who walks past the tank. This has three weaknesses. The check is not
+continuous, so a spill at night may be found hours later. It is subjective: two people seldom agree on ``how much foam'' there is,
+and nobody can compare today with last week. And it leaves no evidence, so the cause of an event is hard to reconstruct.
+
+A camera above the tank sees the same surface all day. The question of this project is whether ordinary video and
+computer vision can turn that view into numbers and alerts that an operator can trust, and how such a system has to be built so
+that a failure of the software is never mistaken for a quiet tank.
+
+\section{Project Goals}
+
+The goal of the first stage is a complete path from video to the operator's screen. In detail, the system should:
+
+\begin{enumerate}
+    \item measure the \textbf{foam coverage} of each tank continuously, as a percentage of the visible surface;
+    \item detect an \textbf{overflow} and report each spill with a picture and a short video clip;
+    \item detect \textbf{foreign objects} that float on the surface;
+    \item describe the \textbf{colour of the water} in a way that does not change with the light;
+    \item store measurements and events, and merge repeated events into one alert that an operator can acknowledge and close;
+    \item show all of this on a \textbf{web dashboard}, together with the state of the system itself.
+\end{enumerate}
+
+The first three goals come from the original brief. The colour and the support of several tanks by one camera were added
+after the review by an industry representative on 30 November 2026.
+
+\section{Project Scope}
+
+\textbf{Included.} The project covers the video input, the four measurements above, the backend with its database, the dashboard,
+and the deployment of all services with Docker Compose on one computer. The system analyses several video sources at the
+same time.
+
+\textbf{Data.} The team had no access to video of a working plant. Development, tests and demonstration use twelve
+short clips made with an AI video model. The foam measurement was also checked on 29 photographs of real tanks provided by
+the supervisor. Results on this material show whether the system works as designed. They do not predict its accuracy in a
+plant.
+
+\textbf{Not included.} The system does not control pumps, air or chemicals; it informs a person, who decides. It does
+not measure chemical quantities such as oxygen or pH. The foam threshold for an alert is a setting of the operator, and the
+project does not claim that its default value is the best one for a real process. Recognising oil films or the structure of
+the sludge, two wishes from industry, needs data the team does not have and is left for later.
+
+\section{Report Structure}
+
+This report consists of five chapters:
+
+\begin{itemize}
+    \item Chapter~\ref{ch:introduction} introduces the problem, the goals and the scope.
+    \item Chapter~\ref{ch:fundamentals} explains the concepts the system builds on and reviews related work.
+    \item Chapter~\ref{ch:methodology} describes the system and the work of each member: data streaming and computer vision
+    (Section~\ref{ch:quan-cv}), the dataset and the object model (Section~\ref{ch:dat-model}), the backend and its
+    deployment (Section~\ref{ch:duy-backend}) and the web frontend (Section~\ref{ch:ngoc-frontend}).
+    \item Chapter~\ref{ch:evaluation} evaluates the parts and the complete system.
+    \item Chapter~\ref{ch:conclusion} concludes and lists the next steps.
+\end{itemize}

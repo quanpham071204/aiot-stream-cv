@@ -1,0 +1,30 @@
+% DRAFT. Replaces the three \reportplaceholder blocks at the top of main.tex (keep the \chapter* lines there).
+
+% ---- Declaration of Authenticity ----  (all four members must read and agree before submission)
+We, the four students named on the title page, declare that this report describes our own work, carried
+out for the Specialized Project under the guidance of our supervisors. Ideas, figures, data and software taken from other
+sources are cited where they are used. The test videos were generated with an AI video model, and AI assistants helped
+with labelling, code review and editing; the report states where this matters for a result. We take responsibility for the
+content.
+
+% ---- Acknowledgements ----
+We thank our supervisors, M.Sc. Nguyễn Tuấn Khôi and M.Sc. Vũ Ngọc Tú, for defining the problem with us, for the
+photographs of real tanks and for their comments during the semester. We also thank the industry representative who
+reviewed the first version on 30 November 2026; the water colour measurement and the support for several tanks come from
+that review. Finally, we thank the Faculty of Computer Science and Engineering for the knowledge this project builds on.
+
+% ---- Abstract ----
+Operators of wastewater treatment plants watch their tanks for foam, overflow and floating waste mostly by eye. This project
+builds a first version of a system that does this watching from ordinary video and shows the result on a web dashboard. A
+computer vision service reads several video sources, measures the share of the surface covered by foam and the colour of the
+water, and raises an event with a picture and a short clip when the tank overflows or an object floats on it. A backend
+stores the measurements and merges repeated events into one alert; operators follow the tanks and handle the alerts in the
+browser. Foam, colour and overflow use image processing rules that can be explained and adjusted on site; floating objects
+use a trained YOLOv8 detector with tracking.
+
+On eight test clips the foam coverage differs from hand-painted masks by 5.0 percentage points on average (seven masks),
+and from visual estimates of 15 held-out photographs of real tanks by 8.3 points. Both spills in the development clips were
+reported. Object detection is the weakest part: the detector found four of about ten objects in the only clip with
+objects, and the filter in use leaves two of them. In a 12-minute run of the complete system, all 100 events raised by the vision service reached the database. The
+videos are computer-generated, so these results show that the system works as designed, not how it would perform in a
+plant. Tests on footage from a real tank are the most important next step.

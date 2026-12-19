@@ -1,0 +1,160 @@
+
+\chapter{Experiment and Evaluation}
+\label{ch:evaluation}
+
+The sections of Chapter~\ref{ch:methodology} test each part on its own. This chapter brings the results together and adds
+the question that no single part can answer: does the complete system deliver what the camera sees to the operator?
+
+\section{Experimental Environment}
+
+Table~\ref{tab:env} lists the computers. Results from different computers are never combined in one number, because the running
+time of the vision service depends strongly on the processor and on whether a graphics card is used.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Test environments.}
+    \label{tab:env}
+    \begin{tabular}{@{}p{0.22\linewidth}p{0.40\linewidth}p{0.28\linewidth}@{}}
+        \toprule
+        \raggedright Tests & \raggedright Computer & \raggedright Software \tabularnewline
+        \midrule
+        \raggedright Vision service alone & \raggedright laptop, Intel Core i7-11375H (4 cores, 8 threads), 32\,GB memory, NVIDIA RTX 3060 Laptop GPU
+            & \raggedright Windows 11, Python, GPU in use unless stated \tabularnewline
+        \raggedright Backend and its interfaces & \raggedright development laptop with macOS & \raggedright Docker Desktop, Python 3.11, PostgreSQL 17 \tabularnewline
+        \raggedright Complete system & \raggedright the first laptop & \raggedright Docker Desktop, all five services, processor only (no GPU) \tabularnewline
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+No camera was connected. All video comes from files that the system reads at their own frame rate, as if they were cameras.
+
+\section{Experimental Setup}
+
+\paragraph{Video.} Twelve clips of 10 seconds ($1280\times720$, 24 frames per second), made with an AI video model. Clips 1--4
+served to develop the rules and for the demonstration; clips 5--12 are the test set, fixed on 30 November 2026
+(Section~\ref{sec:cv-data}). In runs of the complete system clips 1--4 play in a loop.
+
+\paragraph{Photographs.} 29 pictures of real tanks, 15 of them held out from the development of the foam method.
+
+\paragraph{Reference values.} Foam coverage is compared with seven masks painted by hand and with 41 visual estimates.
+The estimates are less reliable: two estimates of the same photographs differed by 6.9 points on average.
+
+\paragraph{Test of the complete system.} On 19 December 2026 all five services were started with Docker Compose: database, backend,
+vision service and both versions of the web frontend. The software was the team's main branch of that day plus the pending
+correction of the displayed frame rate. The vision service analysed 2 frames per second for foam, colour and overflow;
+the detector ran on at most 8 frames per second for clip~4 and 2 for the others. During ten of the twelve minutes a script read
+the state of the backend about every 17 seconds. Afterwards the list of events written by the vision service was compared, number by
+number, with the content of the database.
+
+\section{Computer Vision Evaluation}
+
+Table~\ref{tab:eval-cv} summarises Section~\ref{ch:quan-cv}, where the methods and the single results are explained.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Results of the vision service.}
+    \label{tab:eval-cv}
+    \begin{tabular}{@{}p{0.15\linewidth}p{0.45\linewidth}p{0.30\linewidth}@{}}
+        \toprule
+        \raggedright Function & \raggedright Result & \raggedright Main limit \tabularnewline
+        \midrule
+        \raggedright Foam coverage & \raggedright mean error 5.0 points against seven hand masks, 5.6 against all 48 labels, 8.3 on
+            15 held-out photographs & \raggedright sun glare and sky reflections \tabularnewline
+        \raggedright Overflow & \raggedright both spills of the development clips reported, no false alarm on the two others
+            & \raggedright no spill in the test set \tabularnewline
+        \raggedright Floating objects & \raggedright 4 of about 10 objects found in clip~4, 2 after the foam filter; 2 false events on
+            eight test clips without objects & \raggedright detector trained on rivers \tabularnewline
+        \raggedright Water colour & \raggedright right name on 7 of 8 test clips & \raggedright a stable value needs a grey reference in the view \tabularnewline
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The foam measurement is good enough to follow a trend and to compare with a threshold chosen with some margin. A difference
+of one or two points between two readings has no meaning. The detector shows that the path from an object to an alert works, but it
+misses more than half of the objects and cannot be relied on. The data and training of the object model are the subject of
+Section~\ref{ch:dat-model}.
+
+\section{Backend and Integration Evaluation}
+
+The backend was tested on two levels (Section~\ref{sec:duy-testing}). All 16 automated tests pass; they run on a real
+PostgreSQL database and concentrate on the merging of repeated events and on the rule for high foam. All 18 checks of the
+running system through its public interface gave the expected answer, including a wrong password, a missing
+protection token and the reuse of an access token after logout.
+
+The run of the complete system adds the comparison in Table~\ref{tab:eval-events}. Every event of the vision service was in the
+database exactly once, and there was no event in the database that the vision service had not written.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Events in the 12-minute run of the complete system, 19 December 2026.}
+    \label{tab:eval-events}
+    \begin{tabular}{@{}llrrr@{}}
+        \toprule
+        Source & Type & Vision service & Database & Open alerts \\
+        \midrule
+        Clip 1 & overflow & 24 & 24 & 1 \\
+        Clip 2 & -- & 0 & 0 & 0 \\
+        Clip 3 & overflow & 24 & 24 & 1 \\
+        Clip 4 & foreign object & 52 & 52 & 1 \\
+        \midrule
+        Total & & 100 & 100 & 3 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The last column shows why merging matters. The clips repeat every ten seconds, so the same spill returns again and again. Without
+merging, the operator would face 100 alerts; with it there are three, each with the number of repetitions. The 52
+object events are not 52 objects either. A look at their pictures shows the same group of a bag and a bottle in 46 of them, a glove in
+three, and only water in the other three.
+
+\section{Frontend and End-to-End Evaluation}
+
+Two versions of the dashboard exist. The first one has an automated test suite for the browser; 13 cases were recorded
+as passed, with prepared answers in place of the backend (Section~\ref{ch:ngoc-frontend}). These tests check the
+interface, not the connection to the other services.
+
+The second version was opened in a browser during the run of the complete system and checked by hand. Signing in worked, the overview
+showed all four tanks with picture, foam coverage, colour and overflow state, and the alert page listed the three merged alerts with
+picture and video clip. The system page showed the input rate and the processing rate of every source. On a screen of
+375 pixels, the size of a telephone, the overview page was wider than the screen, while the system and alert pages fitted. This was
+one inspection, not a repeatable test; an automated test of the second version against the real backend is still missing.
+
+\section{Overall System Performance}
+
+\paragraph{Processing.} On the laptop with its graphics card, 2 analysed frames per second and no other service running, a frame
+leaves the vision service 31--125\,ms after its capture in the median, and 11--25\,\% of the frames are dropped, depending on the clip
+(Section~\ref{sec:cv-perf}). In the complete system without the graphics card the four sources dropped 32--49\,\% of the
+frames. The target of less than 20\,\% was missed. The results stay current, because old frames are discarded
+instead of queued, but the picture is less smooth and a very short disturbance can be missed.
+
+\paragraph{Use of the computer.} The vision service kept about 7.5 of the eight logical processors busy (median) and used about
+2\,GB of memory. The other services together needed well below one processor in the median. The limit of the system is
+therefore the vision service, and a computer for four cameras should have a graphics card or more cores.
+
+\paragraph{Update rate.} The database received 188--191 foam readings per tank in the 12 minutes, one every 3.7\,s on average, against
+about 3.05\,s in the test of the backend on the other laptop. At each of the 35 checks the backend, the database and the vision
+service reported that they were working, and no error was recorded.
+
+\paragraph{Delay.} The time from the camera to the operator's screen was not measured. From the polling periods of the backend and the
+dashboard it is expected to be up to about 8\,s for an alert. This is short compared with the time a person needs to reach the tank.
+
+\paragraph{Reliability.} The automated tests include lost cameras, a full disk, failing analyzers and a changed clock
+(Section~\ref{sec:cv-quality}). A failure of the network or of the database during operation, and runs of several hours or
+days, were not tested with the complete system.
+
+\section{Discussion}
+
+\paragraph{What works well.} The path from video to alert is complete, and it lost no event in the test. A value that cannot be
+measured is reported as unknown and never as zero. Foam, colour and overflow can be explained step by step, which makes it possible to
+adjust them on site without new training data.
+
+\paragraph{What does not.} Floating objects are found too rarely. The system needs almost the whole processor of a laptop for
+four sources. The evaluation of the second dashboard is still mostly manual.
+
+\paragraph{How far the results reach.} All videos were generated by an AI model, and clips 1--4, used in the test of the
+complete system, are the same clips the rules were developed on. That test therefore shows that the parts work together. It
+says nothing new about accuracy. One run of 12 minutes is also too short to show rare errors. The
+only results on pictures of real tanks are those of the 29 photographs, and they cover foam only.

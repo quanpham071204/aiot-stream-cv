@@ -184,6 +184,40 @@
    "bag_and_bottle": 46,
    "blue_glove": 3,
    "empty_water": 3
-  }
+  },
+  "open_alerts": 3,
+  "frames_received_dropped_last_health": {
+   "gemini1_bot_nau": [
+    16825,
+    5773
+   ],
+   "gemini2_be_suc_khi": [
+    16800,
+    8255
+   ],
+   "gemini3_tran_be": [
+    16767,
+    7389
+   ],
+   "gemini4_vat_la": [
+    16768,
+    5284
+   ]
+  },
+  "foam_readings_stored": {
+   "gemini1_bot_nau": 188,
+   "gemini2_be_suc_khi": 191,
+   "gemini3_tran_be": 191,
+   "gemini4_vat_la": 191
+  },
+  "cpu_pct_median": {
+   "frontend": 0.0,
+   "frontend-v2": 0.0,
+   "backend": 3.01,
+   "postgres": 0.41,
+   "cv-api": 751.05
+  },
+  "status_checks": 35,
+  "status_errors": 0
  }
 }
