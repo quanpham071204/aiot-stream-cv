@@ -945,15 +945,17 @@ tracker alone only one track was confirmed, for 0.5\,s, and the zone rule asks f
 for new tracks: after the first frame, ByteTrack keeps a new track only if the next analysed frame holds a free,
 confident box for which the overlap (IoU) times the confidence reaches 0.3. Half a second later the object has moved
 and turned; the one pair that passed had an overlap of 0.58 and a product of 0.30, just enough. The detector therefore
-needs a higher rate than the analyzers. In the experiments of this report it runs as often as the computer allows,
-while the analyzers stay at 2.
+needs a higher rate than the analyzers. Unless a detection rate is given, it runs
+as often as the computer allows in this chapter, while the analyzers stay at 2.
 
 \paragraph{The rate for the demonstration.} Running every detector at full speed wastes the processor on tanks without
-objects, so \texttt{detect\_fps} is set per source: 8 on clip~4 and 2 on the other three. One live run of about 200\,s
-was made per setting, with the clips repeating. This setting gave 12 events on clip~4, against 6 with 5 detections per
-second on every source and 4 with 12 on clip~4, where the saturated processor reached only about 7. No run gave an
-object event on the other three clips. These are events, not objects: the same bag returns each time the video
-repeats.
+objects, so \texttt{detect\_fps} is set per source: 8 on clip~4 and 2 on the other three. Three settings were tried
+live, one run of 200\,s each, with the clips repeating. Five on every source gave 6 events on clip~4, and 8 on clip~4
+gave 12. Asking for 12 gave only 4, although the detector really ran at 7.3 per second, hardly more than the 7.0
+reached with a setting of 8. Chance between runs is therefore large, and these counts do not prove that 8 is the
+best value; they show that the laptop cannot deliver more. In a run of the whole system for 12 minutes the chosen
+setting gave 52 events on clip~4, typically 10\,s apart, and none on the other clips. These are events, not objects:
+46 pictures show the same group of bag and bottle, three the glove and three empty water.
 
 \paragraph{Limits.} This is the weakest step. The model misses most of the objects and takes foam for waste. The
 thresholds were not tuned further on these few cases; the lasting solution is a model trained on tank pictures, with
@@ -1168,14 +1170,14 @@ the question of what can fail, and gives each failure a defined result (Table~\r
 \toprule
 What fails & What the system does \\
 \midrule
-Camera or network & Reconnects with growing pauses; \texttt{source\_offline} at the next check after a read error, after 3\,s of silence or 10\,s at start-up; \texttt{source\_recovered} later. \\
-One analyzer & Its measurement becomes \texttt{status: error}; the other analyzers, tanks and zones go on. \\
-Detector fails or hangs & An exception is reported with the next frame, a hang after 5\,s; never as ``no objects''. Foam and overflow are not affected. \\
-Camera moved too far & A spill zone less than half visible is an error; the black border is never measured. \\
-Disk full & Alarms stay in memory (up to 1\,000), are still served by the API, and are written in order when the disk accepts them again. \\
-No memory for a picture & The alarm is stored without its picture: the alarm matters more than the evidence. \\
-Computer clock corrected & Confirmation, dwell and cooldown times and clip lengths do not change; only the printed time follows the new clock. \\
-Wrong configuration & The service refuses to start and names the option; a misspelt key is reported. \\
+\raggedright Camera or network & Reconnects with growing pauses; \texttt{source\_offline} at the next check after a read error, after 3\,s of silence or 10\,s at start-up; \texttt{source\_recovered} later. \\
+\raggedright One analyzer & Its measurement becomes \texttt{status: error}; the other analyzers, tanks and zones go on. \\
+\raggedright Detector fails or hangs & An exception is reported with the next frame, a hang after 5\,s; never as ``no objects''. Foam and overflow are not affected. \\
+\raggedright Camera moved too far & A spill zone less than half visible is an error; the black border is never measured. \\
+\raggedright Disk full & Alarms stay in memory (up to 1\,000), are still served by the API, and are written in order when the disk accepts them again. \\
+\raggedright No memory for a picture & The alarm is stored without its picture: the alarm matters more than the evidence. \\
+\raggedright Computer clock corrected & Confirmation, dwell and cooldown times and clip lengths do not change; only the printed time follows the new clock. \\
+\raggedright Wrong configuration & The service refuses to start and names the option; a misspelt key is reported. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1218,7 +1220,7 @@ FR6 interface & \raggedright met & \raggedright Contract and tests; used by the 
 NFR1 rate & \raggedright partly met & \raggedright At 2 frames per second three of four sources are under 20\,\% in the first series, two of four on a busier computer. \tabularnewline
 NFR2 camera & \raggedright met on one clip & \raggedright Pan and zoom on clip~10; no parallax. \tabularnewline
 NFR3 failures & \raggedright met & \raggedright Table~\ref{tab:cv-fail}. \tabularnewline
-NFR4 reproducible & \raggedright met & \raggedright Fixed split, scripts and stored logs. Labels, the moment a spill arrives and the count of distinct objects were read by eye. The clips are not fully blind. The 29 photos and the model weights are not in the repository. \tabularnewline
+NFR4 reproducible & \raggedright met & \raggedright Fixed split, scripts and stored logs. Labels, the moment a spill arrives and the count of distinct objects were read by eye. The clips are not fully blind. The 29 photos, the model weights and the script of the demonstration runs are not in the repository. \tabularnewline
 NFR5 no GPU & \raggedright partly met & \raggedright Four sources with the GPU hidden: no errors, all overflows reported; median drop 12--40\,\%, and fewer object events. Not tried on a computer without a GPU. \tabularnewline
 \bottomrule
 \end{tabular}

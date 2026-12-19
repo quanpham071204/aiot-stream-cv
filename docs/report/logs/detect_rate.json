@@ -1,0 +1,189 @@
+{
+ "note": "19/12/2026, laptop, repeating clips, model rac-noi_n640, analyze_fps 2. \"rate_runs\": one run per setting; events and rates counted over 200 s after a warm-up of 40 s; submit_fps is the rate at which the detector really ran. \"whole_system\": the Docker stack (CV, backend, database, web) with 8 on clip 4 and 2 on the others.",
+ "rate_runs": [
+  {
+   "detect_fps_clip4": 5,
+   "detect_fps_others": 5,
+   "sources": {
+    "gemini1_bot_nau": {
+     "proc_fps": 22.3,
+     "submit_fps": 4.6,
+     "events": {
+      "overflow": 6
+     },
+     "err": 0
+    },
+    "gemini2_be_suc_khi": {
+     "proc_fps": 13.5,
+     "submit_fps": 3.3,
+     "events": {},
+     "err": 0
+    },
+    "gemini3_tran_be": {
+     "proc_fps": 19.2,
+     "submit_fps": 4.2,
+     "events": {
+      "overflow": 6
+     },
+     "err": 0
+    },
+    "gemini4_vat_la": {
+     "proc_fps": 21.9,
+     "submit_fps": 4.5,
+     "events": {
+      "foreign_object": 6
+     },
+     "err": 0
+    }
+   }
+  },
+  {
+   "detect_fps_clip4": 8,
+   "detect_fps_others": 2,
+   "sources": {
+    "gemini1_bot_nau": {
+     "proc_fps": 21.8,
+     "submit_fps": 2.0,
+     "events": {
+      "overflow": 6
+     },
+     "err": 0
+    },
+    "gemini2_be_suc_khi": {
+     "proc_fps": 12.7,
+     "submit_fps": 1.9,
+     "events": {},
+     "err": 0
+    },
+    "gemini3_tran_be": {
+     "proc_fps": 18.9,
+     "submit_fps": 2.0,
+     "events": {
+      "overflow": 6
+     },
+     "err": 0
+    },
+    "gemini4_vat_la": {
+     "proc_fps": 21.2,
+     "submit_fps": 7.0,
+     "events": {
+      "foreign_object": 12
+     },
+     "err": 0
+    }
+   }
+  },
+  {
+   "detect_fps_clip4": 12,
+   "detect_fps_others": 2,
+   "sources": {
+    "gemini1_bot_nau": {
+     "proc_fps": 21.9,
+     "submit_fps": 1.9,
+     "events": {
+      "overflow": 6
+     },
+     "err": 0
+    },
+    "gemini2_be_suc_khi": {
+     "proc_fps": 10.4,
+     "submit_fps": 1.8,
+     "events": {},
+     "err": 0
+    },
+    "gemini3_tran_be": {
+     "proc_fps": 19.1,
+     "submit_fps": 1.8,
+     "events": {
+      "overflow": 6,
+      "source_offline": 1,
+      "source_recovered": 1
+     },
+     "err": 0
+    },
+    "gemini4_vat_la": {
+     "proc_fps": 19.1,
+     "submit_fps": 7.3,
+     "events": {
+      "foreign_object": 4
+     },
+     "err": 0
+    }
+   }
+  }
+ ],
+ "whole_system": {
+  "first_event": "2026-12-19T10:37:37.307+00:00",
+  "last_event": "2026-12-19T10:49:23.307+00:00",
+  "events": {
+   "gemini1_bot_nau": {
+    "overflow": 24
+   },
+   "gemini3_tran_be": {
+    "overflow": 24
+   },
+   "gemini4_vat_la": {
+    "foreign_object": 52
+   }
+  },
+  "events_in_backend_database": 100,
+  "object_event_gaps_s": [
+   10.8,
+   9.7,
+   10.4,
+   19.9,
+   3.0,
+   8.8,
+   28.8,
+   13.2,
+   17.4,
+   29.7,
+   20.5,
+   2.3,
+   7.4,
+   9.8,
+   20.5,
+   9.8,
+   19.8,
+   3.0,
+   7.2,
+   19.7,
+   20.7,
+   9.7,
+   20.3,
+   9.8,
+   10.3,
+   9.6,
+   11.5,
+   18.6,
+   9.8,
+   10.2,
+   11.8,
+   8.7,
+   10.4,
+   9.4,
+   11.9,
+   18.4,
+   3.2,
+   6.6,
+   40.6,
+   10.4,
+   9.7,
+   10.4,
+   40.3,
+   2.9,
+   7.2,
+   9.8,
+   10.2,
+   29.7,
+   10.4,
+   30.2,
+   10.6
+  ],
+  "object_pictures_by_eye": {
+   "bag_and_bottle": 46,
+   "blue_glove": 3,
+   "empty_water": 3
+  }
+ }
+}
