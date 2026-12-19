@@ -984,8 +984,8 @@ annotated video in memory as JPEG pictures. When an event fires, a snapshot is s
 \end{small}
 \end{minipage}
 
-\paragraph{Interface.} Table~\ref{tab:cv-api} lists the routes. The fields are fixed in the file
-\texttt{docs/data-contract.md}, which the backend and the dashboard build on. One rule of that contract deserves
+\paragraph{Interface.} Table~\ref{tab:cv-api} lists the routes. The fields are fixed in
+\path{docs/data-contract.md}, which the backend and the dashboard build on. One rule of that contract deserves
 emphasis: a value whose \texttt{status} is not \texttt{ok} means \emph{unknown}. A dashboard must never show it as 0\,\% foam or as ``no overflow''. When a camera is lost, \texttt{/observations} keeps its last values, so their time and \texttt{/health} must be checked.
 
 \begin{table}[htbp]
