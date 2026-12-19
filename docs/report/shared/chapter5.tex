@@ -38,7 +38,7 @@ age and the health of the source.
     \item \textbf{Data.} The videos are computer-generated. The photographs are real, but their reference values are
     visual estimates made by an AI assistant. No test on video of a real tank has been made.
     \item \textbf{Object detection.} The model was trained on pictures of rivers. It missed more than half of the
-    objects in the only clip that contains any, and it can take foam for waste.
+    objects in the only clip that contains any, and it can take foam for waste. Two detectors trained on more public pictures did not do better on the same clips.
     \item \textbf{Computing power.} Without a graphics card, four sources use almost the whole processor of a laptop, and
     32--49\,\% of the frames are dropped.
     \item \textbf{Light.} Strong sun glare and sky reflections are counted as foam.
@@ -65,7 +65,6 @@ The next steps are listed in the order in which they would help most.
     \item \textbf{Less computing}, with a graphics card in the container or a lighter detector, so that one computer can
     serve more
     cameras.
-    \item \textbf{Further signs from the surface}, such as oil films and the structure of the sludge, which industry
-    asked for and
-    which need data of their own.
+    \item \textbf{Further signs from the surface}, such as oil films and the structure of the sludge, which industry asked for. The first attempt found no real sludge and mistook coloured water for oil, so labelled pictures from
+tanks have to come first.
 \end{enumerate}

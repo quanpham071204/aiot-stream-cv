@@ -889,8 +889,8 @@ recognise them, and must report each one once, not once per frame.
 convolutional network and returns
 boxes, each with a class and a confidence. The smallest YOLOv8~\cite{yolov8} variant is used, because it also has to
 run without a GPU. Its weights were trained on a public set of 1\,577 pictures of floating
-waste in turbid rivers~\cite{floatingwaste}, with a validation mAP$_{50}$ (mean average precision, a box counting as correct from an overlap of 0.5) of 0.417 at 640 pixels. Fine-tuning on
-pictures of tanks is the task of another team member (Dat).
+waste in turbid rivers~\cite{floatingwaste}, with a validation mAP$_{50}$ (mean average precision, a box counting as correct from an overlap of 0.5) of 0.417 at 640 pixels. Two other
+detectors, trained by Dat, are compared with it in Section~\ref{ch:dat-model}.
 
 \paragraph{Theory: tracking.} A detector has no memory: the bottle in frame 100 and the bottle in frame 101 are two
 unrelated boxes. ByteTrack~\cite{bytetrack} gives them one identity. A Kalman filter predicts where each known object

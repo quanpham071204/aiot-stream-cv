@@ -116,6 +116,8 @@ a change between two readings can be detected was not measured, so differences o
 interpreted. The detector shows that the path from an object to an alert works, but it
 misses more than half of the objects and cannot be relied on. Its weights come from a first training on public pictures of rivers
 (Section~\ref{sec:cv-objects}); it has not been trained on pictures of tanks.
+Two further detectors, trained on a larger collection of public pictures, were run through the same pipeline. Neither met the
+criterion fixed before the comparison, so the first model stays in use (Section~\ref{ch:dat-model}).
 
 \section{Backend and Integration Evaluation}
 
