@@ -11,7 +11,8 @@ implementation are in Section~\ref{ch:quan-cv}.
 \subsection{Computer Vision}
 
 Computer vision extracts information from pictures. For a computer a colour picture is a grid of numbers: at each
-pixel, one value for red, green and blue, usually between 0 and 255. A video is a sequence of such grids, 24 per second in the
+pixel, one value for red, green and blue, usually between 0 and 255. A video is a sequence of such grids, 24 per second
+in the
 clips used here. The tasks differ in the kind of answer they give:
 
 \begin{itemize}
@@ -21,30 +22,63 @@ clips used here. The tasks differ in the kind of answer they give:
     \item \emph{tracking} connects the detections of one object through time (``this is the same bottle as before'').
 \end{itemize}
 
-The four vision functions of this project need different tasks. Foam coverage is an area, so it needs segmentation. A floating object
-must be found and counted once, which needs detection and tracking. An overflow is a \emph{change} at a known place, which needs
-neither.
+The four vision functions of this project need different tasks, as Figure~\ref{fig:tasks} shows. Foam coverage is an
+area, so it
+needs segmentation. The water colour is measured on the pixels that are left when the foam is removed, so it uses the same
+segmentation. An overflow is a \emph{change} at a known place, which is found by comparison with a reference picture. A
+floating
+object must be found and counted once, which needs detection and tracking.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, rounded corners, align=center, font=\small, minimum height=0.95cm},
+        arr/.style={-{Latex[length=2mm]}}]
+        \node[box, text width=1.9cm] (f) at (0,0) {Video frame};
+        \node[box, text width=4.0cm] (a1) at (4.6,2.1) {Segmentation};
+        \node[box, text width=4.0cm] (a2) at (4.6,0) {Comparison with\\a reference picture};
+        \node[box, text width=4.0cm] (a3) at (4.6,-2.1) {Detection and tracking};
+        \node[box, text width=4.0cm] (b1) at (10.2,2.7) {Foam coverage (\%)};
+        \node[box, text width=4.0cm] (b2) at (10.2,1.5) {Water colour};
+        \node[box, text width=4.0cm] (b3) at (10.2,0) {Overflow event};
+        \node[box, text width=4.0cm] (b4) at (10.2,-2.1) {Foreign object event};
+        \draw[arr] (f) -- (a1.west);
+        \draw[arr] (f) -- (a2.west);
+        \draw[arr] (f) -- (a3.west);
+        \draw[arr] (a1.east) -- (b1.west);
+        \draw[arr] (a1.east) -- (b2.west);
+        \draw[arr] (a2.east) -- (b3.west);
+        \draw[arr] (a3.east) -- (b4.west);
+    \end{tikzpicture}
+    \caption{From a video frame to the four results: the vision task behind each function.}
+    \label{fig:tasks}
+\end{figure}
 
 \subsection{Image Processing}
 
 \paragraph{Colour spaces.} Red, green and blue mix two things that should be kept apart: what colour a surface has and how
 much light falls on it. The HSV space separates them into hue (which colour), saturation (how strong) and value (how bright).
 White foam is then simple to describe: bright, with almost no saturation. The CIELAB space goes further. It was designed so
-that equal distances correspond roughly to equally visible differences~\cite{fairchild}, which makes it suitable for comparing two
+that equal distances correspond roughly to equally visible differences~\cite{fairchild}, which makes it suitable for
+comparing two
 colours with one number, the colour difference $\Delta E$.
 
 \paragraph{Thresholding.} The simplest segmentation compares each pixel with a fixed limit. Its weakness is the choice
 of the limit, which depends on the light. Otsu's method~\cite{otsu} chooses the limit from the picture itself: it
-separates the brightness values into two groups such that the groups are as different from each other as possible. It always returns a limit, even if the picture shows only water, so a program must check the result before it trusts it.
+separates the brightness values into two groups such that the groups are as different from each other as possible. It
+always returns a limit, even if the picture shows only water, so a program must check the result before it trusts it.
 
 \paragraph{Morphology.} A thresholded picture contains isolated wrong pixels and small holes. Morphological
-operations~\cite{soille} repair them by comparing the neighbourhood of each pixel with a small shape. An \emph{opening} removes
-bright details smaller than the shape, a \emph{closing} fills dark ones. The difference between a picture and its opening, the
+operations~\cite{soille} repair them by comparing the neighbourhood of each pixel with a small shape. An \emph{opening}
+removes
+bright details smaller than the shape, a \emph{closing} fills dark ones. The difference between a picture and its
+opening, the
 \emph{top-hat}, keeps exactly the small bright details, such as thin veins of foam on dark water.
 
 \paragraph{Background comparison.} If the camera does not move, anything new in the view differs from a picture of the empty
 scene. Such a reference can be learnt from the first frames or updated over time~\cite{zivkovic}. An updated reference
-follows the daylight, but it also slowly absorbs an object that stays, which is a serious problem for a spill that does not go away.
+follows the daylight, but it also slowly absorbs an object that stays, which is a serious problem for a spill that does
+not go away.
 
 \paragraph{Image alignment.} Comparing with a reference only works if both pictures show the same view. When the camera
 shakes or drifts, the motion has to be estimated and removed. Distinctive points are found in both pictures, for example with
@@ -54,31 +88,41 @@ small random samples and keeps the estimate that most matches agree with.
 \subsection{Object Detection}
 
 Waste has no common colour or shape, so it cannot be described by a rule and has to be learnt from examples. A
-detector of the YOLO family passes the picture once through a convolutional neural network and predicts boxes directly, which is fast
+detector of the YOLO family passes the picture once through a convolutional neural network and predicts boxes directly,
+which is fast
 enough for video; this project uses the smallest model of YOLOv8~\cite{yolov8}. For each box the network gives a
-class and a \emph{confidence} between 0 and 1. Boxes below a chosen confidence are discarded. A low limit finds more objects and
+class and a \emph{confidence} between 0 and 1. Boxes below a chosen confidence are discarded. A low limit finds more
+objects and
 raises more false alarms; a high limit does the opposite.
 
-The quality of a box is measured by the \emph{intersection over union} (IoU), the area shared by the predicted and the true box
-divided by the area covered by either. A prediction counts as correct if it matches a true box of the same class with at least a chosen IoU, and each true box can be
+The quality of a box is measured by the \emph{intersection over union} (IoU), the area shared by the predicted and the
+true box
+divided by the area covered by either. A prediction counts as correct if it matches a true box of the same class with at
+least a chosen IoU, and each true box can be
 matched only once. Two numbers then summarise a detector:
 \begin{equation}
     \text{precision} = \frac{TP}{TP+FP}, \qquad \text{recall} = \frac{TP}{TP+FN},
 \end{equation}
-where $TP$ are correct detections, $FP$ false alarms and $FN$ missed objects. The average precision (AP) combines both over all confidence limits, and the mean over the classes is the mAP; mAP50 means that
+where $TP$ are correct detections, $FP$ false alarms and $FN$ missed objects. The average precision (AP) combines both
+over all confidence limits, and the mean over the classes is the mAP; mAP50 means that
 the chosen IoU is 0.50. The same IoU is used for segmentation, with masks instead of boxes.
 
-A network learns the pictures it was trained on. If it is used on a different kind of scene, its quality can drop sharply. This
+A network learns the pictures it was trained on. If it is used on a different kind of scene, its quality can drop
+sharply. This
 \emph{domain gap} matters here: the available pictures of floating waste show rivers~\cite{floatingwaste}, not foaming tanks.
 
 \subsection{Object Tracking}
 
-A detector treats every frame as if it were the first. The same bottle is therefore detected again in many frames, although it is only one event. A tracker predicts where each known object should appear in the next frame and assigns the new
+A detector treats every frame as if it were the first. The same bottle is therefore detected again in many frames,
+although it is only one event. A tracker predicts where each known object should appear in the next frame and assigns
+the new
 boxes to the known objects, mostly by overlap. ByteTrack~\cite{bytetrack} also uses the boxes with low confidence in a second
-step, which keeps the identity of an object that is briefly hard to see. Each object gets a number, and rules can refer to it: ``report
+step, which keeps the identity of an object that is briefly hard to see. Each object gets a number, and rules can refer
+to it: ``report
 object 7 once, if it stays on the surface for a second''.
 
-Tracking has a price that will matter in Section~\ref{sec:cv-objects}. The new box has to match the position that the tracker predicted. When the detector runs less often, this match can fail: the
+Tracking has a price that will matter in Section~\ref{sec:cv-objects}. The new box has to match the position that the
+tracker predicted. When the detector runs less often, this match can fail: the
 track breaks into pieces, or it is not formed at all.
 
 \subsection{Foam Coverage Analysis}
@@ -88,8 +132,10 @@ Foam coverage is the share of the water surface that is covered by foam:
     c = 100\,\% \cdot \frac{\text{area of foam}}{\text{area of visible water surface}}.
 \end{equation}
 Three difficulties hide in this simple formula. First, the camera looks at the tank at an angle, so a pixel far away
-covers more surface than a near one; the view has to be corrected before pixels are counted. Second, the area in the denominator
-must contain water only, without walls, pipes and the black border of a corrected picture. Third, foam must be told apart from
+covers more surface than a near one; if the corners of the tank are known, the view can be corrected before the pixels
+are counted. Second, the area in the denominator
+must contain water only, without walls, pipes and the black border of a corrected picture. Third, foam must be told
+apart from
 everything that looks like it: reflections of the sky, bubbles of the aeration, and water of the same colour.
 
 Two strategies are possible. With a picture of the clean tank, foam is what has become brighter. Without
@@ -100,36 +146,48 @@ implements both (Section~\ref{sec:cv-foam}).
 
 \subsection{Existing Wastewater Monitoring Approaches}
 
-Foaming in activated sludge has been studied mainly as a biological problem. Stratton et al.~\cite{stratton} describe foam as a
+Foaming in activated sludge has been studied mainly as a biological problem. Stratton et al.~\cite{stratton} describe
+foam as a
 frequent disturbance of aeration tanks and examine the microorganisms behind it; they also note that the usual
 countermeasures often fail. Such work explains why foam appears but not how to notice it early.
 
-For the level of a liquid, non-contact methods are well established. Wu et al.~\cite{wu2023} review measurements with cameras and
+For the level of a liquid, non-contact methods are well established. Wu et al.~\cite{wu2023} review measurements with
+cameras and
 radar. They name changing light and small movements of the camera as main sources of error for the camera. Noto et
-al.~\cite{noto2022} measured streams with a simple wildlife camera and a white pole in the view, and report a mean absolute error of at most about 2\,cm. Both observations shaped this project: the picture is stabilised before anything is measured, and the overflow is
-detected at a place that should never change, instead of measuring the exact level.
+al.~\cite{noto2022} measured streams with a simple wildlife camera and a white pole in the view, and report a mean
+absolute error of at most about 2\,cm. The design of this project agrees with both observations. The picture is
+stabilised before anything is measured, and an overflow is
+found at a fixed place next to the tank that normally does not change, instead of by measuring the exact level.
 
 \subsection{Computer Vision Applications}
 
-\paragraph{Aeration tanks.} Li et al.~\cite{li2022} recognise ten levels of air flow from pictures of a tank taken by two cameras, with an
+\paragraph{Aeration tanks.} Li et al.~\cite{li2022} recognise ten levels of air flow from pictures of a tank taken by
+two cameras, with an
 average accuracy above 98\,\%, on a laboratory platform that simulates an aeration tank. Their result shows that the surface
 carries usable information. It was obtained under controlled conditions and with training pictures of that same platform.
 
 \paragraph{Foam.} The work closest to ours is by Duman et al.~\cite{duman2025}. They segment foam in treatment plants with
-the large pre-trained model SAM2, fine-tuned on pictures of a plant in Granada, synthetic foam and public data. They name the lack of labelled pictures as a main obstacle. Their training method lets several plants improve one model without
-exchanging pictures; it was tested with two clients, one with pictures of the plant and one with synthetic pictures. In the mining
+the large pre-trained model SAM2, fine-tuned on pictures of a plant in Granada, synthetic foam and public data. They
+name the lack of labelled pictures as a main obstacle. Their training method lets several plants improve one model
+without
+exchanging pictures; it was tested with two clients, one with pictures of the plant and one with synthetic pictures. In
+the mining
 industry, machine vision is used in a similar way to analyse the froth of flotation cells~\cite{qu2025}.
 
 \paragraph{Floating waste.} Detectors for waste on rivers are often adapted versions of YOLO. EFD-YOLO~\cite{efdyolo}, for
-example, modifies YOLOv8n for small objects in drone pictures and its authors report a 6.3\,\% higher mAP on their dataset. These
+example, modifies YOLOv8n for small objects in drone pictures and its authors report a 6.3\,\% higher mAP on their
+dataset. These
 models are trained and tested on open water. None of the work we found deals with waste between foam and air bubbles.
 
 \section{Summary}
 
-Table~\ref{tab:related} compares the approaches. The choice for this project follows from the data. A segmentation network such as
+Table~\ref{tab:related} compares the approaches. The choice for this project follows from the data. A segmentation
+network such as
 U-Net~\cite{unet} or SAM2 needs labelled pictures of the target scene, and the team has seven painted masks and 29
-photographs. Foam, colour and overflow are therefore measured with rules whose thresholds have a visible meaning. Only floating
-objects, for which no rule exists, use a trained network. What this project adds is the combination: four measurements from one video, an
+photographs. Foam, colour and overflow are therefore measured with rules whose thresholds have a visible meaning. Only
+floating
+objects, for which no rule exists, use a trained network. What this project adds is the combination: four measurements
+from one video, an
 explicit state for ``unknown'', and the path to an operator's dashboard.
 
 \begin{table}[H]
@@ -143,7 +201,8 @@ explicit state for ``unknown'', and the path to an operator's dashboard.
         \midrule
         \raggedright Li et al.~\cite{li2022} & \raggedright air flow, 10 levels & \raggedright network, two cameras
             & \raggedright laboratory platform \tabularnewline
-        \raggedright Duman et al.~\cite{duman2025} & \raggedright foam area & \raggedright SAM2, federated training with two clients
+        \raggedright Duman et al.~\cite{duman2025} & \raggedright foam area & \raggedright SAM2, federated training with
+        two clients
             & \raggedright plant, synthetic and public pictures \tabularnewline
         \raggedright Noto et al.~\cite{noto2022} & \raggedright water level & \raggedright camera and reference pole
             & \raggedright natural streams \tabularnewline

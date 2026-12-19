@@ -3,8 +3,10 @@
 % ---- Declaration of Authenticity ----  (all four members must read and agree before submission)
 We, the four students named on the title page, declare that this report describes our own work, carried
 out for the Specialized Project under the guidance of our supervisors. Ideas, figures, data and software taken from other
-sources are cited where they are used. The test videos were generated with an AI video model, and AI assistants helped
-with labelling, code review and editing; the report states where this matters for a result. We take responsibility for the
+sources are cited where they are used. The test videos were generated with an AI video model. AI assistants were used
+for programming, for estimating foam coverage in
+test pictures, for reviewing code and for drafting and editing text. We checked their output and take full
+responsibility for the
 content.
 
 % ---- Acknowledgements ----
@@ -23,8 +25,10 @@ browser. Foam, colour and overflow use image processing rules that can be explai
 use a trained YOLOv8 detector with tracking.
 
 The mean absolute error of the foam coverage is 5.0 percentage points on seven hand-painted frames, one from each of seven
-generated test clips, and 8.3 points against visual estimates on 15 held-out photographs of real tanks. Both spills in the development clips were
+generated test clips, and 8.3 points against visual estimates on 15 held-out photographs of real tanks. Both spills in
+the development clips were
 reported. Object detection is the weakest part: the detector found four of about ten objects in the only clip with
-objects, and the filter in use leaves two of them. In a 12-minute run of the complete system, all 100 events raised by the vision service reached the database. The
+objects, and the filter in use leaves two of them. In a 12-minute run of the complete system, all 100 events raised by
+the vision service reached the database. The
 videos are computer-generated, so these results show that the system works as designed, not how it would perform in a
 plant. Tests on footage from a real tank are the most important next step.

@@ -4,10 +4,36 @@
 
 The sections of Chapter~\ref{ch:methodology} test each part on its own. This chapter brings the results together and adds
 the question that no single part can answer: does the complete system deliver what the camera sees to the operator?
+Figure~\ref{fig:coverage} shows which test covers which part of this path.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, rounded corners, align=center, font=\small, minimum height=0.95cm, text width=2.35cm},
+        arr/.style={-{Latex[length=2mm]}},
+        span/.style={{Bar[width=2mm]}-{Bar[width=2mm]}, thick},
+        lab/.style={font=\footnotesize, align=center, fill=white, inner sep=2pt}]
+        \node[box] (v) at (0,0) {Video file};
+        \node[box] (c) at (3.75,0) {Vision service};
+        \node[box] (b) at (7.5,0) {Backend and database};
+        \node[box] (w) at (11.25,0) {Dashboard};
+        \draw[arr] (v) -- (c);
+        \draw[arr] (c) -- (b);
+        \draw[arr] (b) -- (w);
+        \draw[span] (-1.2,-1.2) -- node[lab] {Vision tests} (4.95,-1.2);
+        \draw[span] (6.3,-1.2) -- node[lab] {Backend} (8.7,-1.2);
+        \draw[span] (10.05,-1.2) -- node[lab] {Browser} (12.45,-1.2);
+        \draw[span] (-1.2,-2.0) -- node[lab] {Run of the complete system, events compared by number} (8.7,-2.0);
+        \draw[span] (-1.2,-2.8) -- node[lab] {Same run, dashboard checked by hand} (12.45,-2.8);
+    \end{tikzpicture}
+    \caption{The path from video to operator and the tests that cover it. The browser tests belong to the first dashboard.}
+    \label{fig:coverage}
+\end{figure}
 
 \section{Experimental Environment}
 
-Table~\ref{tab:env} lists the computers. Results from different computers are never combined in one number, because the running
+Table~\ref{tab:env} lists the computers. Results from different computers are never combined in one number, because the
+running
 time of the vision service depends strongly on the processor and on whether a graphics card is used.
 
 \begin{table}[H]
@@ -19,10 +45,13 @@ time of the vision service depends strongly on the processor and on whether a gr
         \toprule
         \raggedright Tests & \raggedright Computer & \raggedright Software \tabularnewline
         \midrule
-        \raggedright Vision service alone & \raggedright laptop, Intel Core i7-11375H (4 cores, 8 threads), 32\,GB memory, NVIDIA RTX 3060 Laptop GPU
-            & \raggedright Windows 11, Python, GPU in use unless stated \tabularnewline
-        \raggedright Backend and its interfaces & \raggedright development laptop with macOS & \raggedright Docker Desktop, Python 3.11, PostgreSQL 17 \tabularnewline
-        \raggedright Complete system & \raggedright the first laptop & \raggedright Docker Desktop, all five services, processor only (no GPU) \tabularnewline
+        \raggedright Vision service alone & \raggedright laptop, Intel Core i7-11375H (4 cores, 8 threads), 32\,GB
+        memory, NVIDIA RTX 3060 Laptop GPU
+            & \raggedright Windows 11, Python 3.12, GPU in use unless stated \tabularnewline
+        \raggedright Backend and its interfaces & \raggedright development laptop with macOS & \raggedright Docker
+        Desktop, Python 3.11, PostgreSQL 17 \tabularnewline
+        \raggedright Complete system & \raggedright the first laptop & \raggedright Docker Desktop, all five services,
+        processor only (no GPU) \tabularnewline
         \bottomrule
     \end{tabular}
 \end{table}
@@ -31,27 +60,34 @@ No camera was connected. All video comes from files that the system reads at the
 
 \section{Experimental Setup}
 
-\paragraph{Video.} Twelve clips of 10 seconds ($1280\times720$, 24 frames per second), made with an AI video model. Clips 1--4
+\paragraph{Video.} Twelve clips of 10 seconds ($1280\times720$, 24 frames per second), made with an AI video model.
+Clips 1--4
 served to develop the rules and for the demonstration; clips 5--12 are the test set, fixed on 30 November 2026
 (Section~\ref{sec:cv-data}). In runs of the complete system clips 1--4 play in a loop.
 
 \paragraph{Photographs.} 29 pictures of real tanks, 15 of them held out from the development of the foam method.
 
 \paragraph{Reference values.} Foam coverage is compared with seven masks painted by hand and with 41 visual estimates.
-The estimates are less reliable: two estimates of the same photographs differed by 6.9 points on average.
+The visual estimates, also those of the photographs, were made by an AI assistant that looked at the pictures. They are less
+reliable than the masks: two such estimates of the same photographs, one of the whole picture and one of the tank only,
+differed
+by 6.9 points on average.
 
-\paragraph{Test of the complete system.} On 19 December 2026 all five services were started with Docker Compose: database, backend,
+\paragraph{Test of the complete system.} On 19 December 2026 all five services were started with Docker Compose:
+database, backend,
 vision service and both versions of the web frontend. The software was the team's main branch of that day plus the pending
 correction of the displayed frame rate. The vision service analysed 2 frames per second for foam, colour and overflow;
-the detector ran on at most 8 frames per second for clip~4 and 2 for the others. During ten of the twelve minutes a script read
-the state of the backend about every 17 seconds. Afterwards the list of events written by the vision service was compared, number by
+the detector ran on at most 8 frames per second for clip~4 and 2 for the others. During ten of the twelve minutes a
+script read
+the state of the backend about every 17 seconds. Afterwards the list of events written by the vision service was
+compared, number by
 number, with the content of the database.
 
 \section{Computer Vision Evaluation}
 
 Table~\ref{tab:eval-cv} summarises Section~\ref{ch:quan-cv}, where the methods and the single results are explained.
 
-\begin{table}[H]
+\begin{table}[htbp]
     \centering
     \small
     \caption{Results of the vision service.}
@@ -60,17 +96,22 @@ Table~\ref{tab:eval-cv} summarises Section~\ref{ch:quan-cv}, where the methods a
         \toprule
         \raggedright Function & \raggedright Result & \raggedright Main limit \tabularnewline
         \midrule
-        \raggedright Foam coverage & \raggedright mean error 5.0 points against seven hand masks, 5.6 against all 48 labels, 8.3 on
+        \raggedright Foam coverage & \raggedright mean absolute error 5.0 points against seven hand masks, 5.6 against
+        all 48 labels, 8.3 on
             15 held-out photographs & \raggedright sun glare and sky reflections \tabularnewline
         \raggedright Overflow & \raggedright both spills of the development clips reported, no false alarm on the two others
             & \raggedright no spill in the test set \tabularnewline
-        \raggedright Floating objects & \raggedright 4 of about 10 objects found in clip~4, 2 after the foam filter; on eight test clips without objects 2 false events with every frame analysed, 1 at 2 frames per second & \raggedright detector trained on rivers \tabularnewline
-        \raggedright Water colour & \raggedright right name on 7 of 8 test clips & \raggedright a stable value needs a grey reference in the view \tabularnewline
+        \raggedright Floating objects & \raggedright 4 of about 10 objects found in clip~4, 2 after the foam filter; on
+        eight test clips without objects 2 false events with every frame analysed, 1 at 2 frames per second &
+        \raggedright detector trained on rivers \tabularnewline
+        \raggedright Water colour & \raggedright right name on 7 of 8 test clips & \raggedright with simulated changes
+        of the light, stable only with a grey reference in the view \tabularnewline
         \bottomrule
     \end{tabular}
 \end{table}
 
-The foam measurement is good enough to follow a trend and to compare with a threshold chosen with some margin. How small a change between two readings can be detected was not measured, so differences of a few points should not be
+The foam measurement is good enough to follow a trend and to compare with a threshold chosen with some margin. How small
+a change between two readings can be detected was not measured, so differences of a few points should not be
 interpreted. The detector shows that the path from an object to an alert works, but it
 misses more than half of the objects and cannot be relied on. The data and training of the object model are the subject of
 Section~\ref{ch:dat-model}.
@@ -82,7 +123,8 @@ PostgreSQL database and concentrate on the merging of repeated events and on the
 running system through its public interface gave the expected answer, including a wrong password, a missing
 protection token and the reuse of an access token after logout.
 
-The run of the complete system adds the comparison in Table~\ref{tab:eval-events}. Every event of the vision service was in the
+The run of the complete system adds the comparison in Table~\ref{tab:eval-events}. Every event of the vision service was
+in the
 database exactly once, and there was no event in the database that the vision service had not written.
 
 \begin{table}[H]
@@ -104,9 +146,15 @@ database exactly once, and there was no event in the database that the vision se
     \end{tabular}
 \end{table}
 
-The last column shows why merging matters. The clips repeat every ten seconds, so the same spill returns again and again. Without
-merging, the operator would face 100 alerts; with it there are three, each with the number of repetitions. Acknowledging and closing an alert was not part of this run. The 52
-object events are not 52 objects either. A look at their pictures shows the same group of a bag and a bottle in 46 of them, a glove in
+The last column shows why merging matters. The clips repeat every ten seconds, so the same spill returns again and
+again. Without
+merging, the operator would face 100 alerts; with it there are three, each with the number of repetitions. Nobody
+acknowledged or closed an alert during this run, and no alert for high foam was raised. The automated tests of the
+backend
+cover what happens after an alert is closed and the rule for high foam (Section~\ref{sec:duy-testing}); the step of acknowledging an
+alert in the dashboard has no recorded test. The 52
+object events are not 52 objects either. A look at their pictures shows the same group of a bag and a bottle in 46 of
+them, a glove in
 three, and only water in the other three.
 
 \section{Frontend and End-to-End Evaluation}
@@ -115,27 +163,38 @@ Two versions of the dashboard exist. The first one has an automated test suite f
 as passed, with prepared answers in place of the backend (Section~\ref{ch:ngoc-frontend}). These tests check the
 interface, not the connection to the other services.
 
-The second version was opened in a browser during the run of the complete system and checked by hand. Signing in worked, the overview
-showed all four tanks with picture, foam coverage, colour and overflow state, and the alert page listed the three merged alerts with
+The second version was opened in a browser during the run of the complete system and checked by hand. Signing in worked,
+the overview
+showed all four tanks with picture, foam coverage, colour and overflow state, and the alert page listed the three merged
+alerts with
 picture and video clip. The system page showed the input rate and the processing rate of every source. On a screen of
-375 pixels, the size of a telephone, the overview page was wider than the screen, while the system and alert pages fitted. This was one inspection of a few pages, not a repeatable test; an automated test of the second version against the real backend is still missing.
+375 pixels, the size of a telephone, the overview page was wider than the screen, while the system and alert pages
+fitted. This was one inspection of a few pages, not a repeatable test; an automated test of the second version against
+the real backend is still missing.
 
 \section{Overall System Performance}
 
-\paragraph{Processing.} On the laptop with its graphics card, 2 analysed frames per second and no other service running, a frame
-leaves the vision service 31--125\,ms after its capture in the median, and 11--25\,\% of the frames are dropped, depending on the clip
+\paragraph{Processing.} On the laptop with its graphics card, 2 analysed frames per second and the other services not
+running, a frame
+is finished 31--125\,ms after its capture, and 11--25\,\% of the frames are dropped (medians, depending on the clip)
 (Section~\ref{sec:cv-perf}). In the complete system without the graphics card the four sources dropped 32--49\,\% of the
 frames. The target of less than 20\,\% was missed. The results stay current, because old frames are discarded
 instead of queued, but the picture is less smooth and a very short disturbance can be missed.
 
-\paragraph{Use of the computer.} The vision service kept about 7.5 of the eight logical processors busy (median) and used 1.8--2.4\,GiB of memory. The other services together needed well below one processor in the median. In this configuration the vision service is therefore the limit. Other hardware was not compared under the same load.
+\paragraph{Use of the computer.} The vision service kept about 7.5 of the eight logical processors busy (median) and
+used 1.8--2.4\,GiB of memory. The other services together needed well below one processor in the median. In this
+configuration the vision service is therefore the limit. Other hardware was not compared under the same load.
 
-\paragraph{Update rate.} The database received 188--191 foam readings per tank in the 12 minutes. Divided by the running time this is about one every
+\paragraph{Update rate.} The database received 188--191 foam readings per tank in the 12 minutes. Divided by the running
+time this is about one every
 3.7\,s, against
-about 3.05\,s in the test of the backend on the other laptop. At each of the 35 checks the backend, the database and the vision
+about 3.05\,s in the test of the backend on the other laptop. The backend waits 3\,s between two rounds, so a round
+probably took longer here
+because the processor was almost fully used. At each of the 35 checks the backend, the database and the vision
 service reported that they were working, and no error was recorded.
 
-\paragraph{Delay.} The time from the camera to the operator's screen was not measured. The polling periods of the backend and the dashboard alone can add up to about 8\,s for an alert; the time of the vision
+\paragraph{Delay.} The time from the camera to the operator's screen was not measured. The polling periods of the
+backend and the dashboard alone can add up to about 8\,s for an alert; the time of the vision
 service comes on top.
 
 \paragraph{Reliability.} The automated tests include lost cameras, a full disk, failing analyzers and a changed clock
@@ -144,7 +203,9 @@ days, were not tested with the complete system.
 
 \section{Discussion}
 
-\paragraph{What works well.} The path from video to alert is complete, and it lost no event in the test. A measurement that fails is reported as unknown and never as zero. Foam, colour and overflow can be explained step by step, which makes it possible to
+\paragraph{What works well.} The path from video to alert is complete, and it lost no event in the test. A measurement
+that fails is reported as unknown and never as zero. Foam, colour and overflow can be explained step by step, which
+makes it possible to
 adjust them on site without new training data.
 
 \paragraph{What does not.} Floating objects are found too rarely. The system needs almost the whole processor of a laptop for

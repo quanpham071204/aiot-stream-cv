@@ -4,38 +4,47 @@
 
 \section{Conclusion}
 
-This project set out to turn ordinary video of a wastewater tank into measurements and alerts for an operator. The first stage
-delivers a complete system: a vision service, a backend with a database and a web dashboard, started together with one command.
+This project set out to turn ordinary video of a wastewater tank into measurements and alerts for an operator. The first
+stage
+delivers a complete system: a vision service, a backend with a database and a web dashboard, started together with one
+command.
 
 Measured against the goals of Chapter~\ref{ch:introduction}, the state is as follows.
 
 \begin{itemize}
-    \item \textbf{Foam coverage} is measured continuously, with a mean error of 5.0 points against hand-painted masks on
+    \item \textbf{Foam coverage} is measured continuously, with a mean absolute error of 5.0 points against hand-painted
+    masks on
     generated clips and 8.3 points against visual estimates on held-out photographs of real tanks.
     \item \textbf{Overflow} was reported for both spills in the development clips, each with a picture and a video clip.
     \item \textbf{Foreign objects} are reported, but only some of them. This goal is partly met.
-    \item \textbf{Water colour} was named correctly on seven of eight test clips. A value that is stable under changing light needs a grey
-    reference surface in the view.
-    \item \textbf{Storage and alerts} work without loss: in the test of the complete system all 100 events reached the database
-    and were merged into three alerts.
+    \item \textbf{Water colour} was named correctly on seven of eight test clips. In a simulation of changing light the
+    value stayed stable only with a grey reference surface in the view.
+    \item \textbf{Storage and alerts} work: in one 12-minute run of the complete system all 100 events reached the
+    database and were
+    merged into three alerts. Closing an alert was tested in the backend only; the step of acknowledging has no
+    recorded test.
     \item \textbf{The dashboard} shows the four measurements, the alerts with their evidence and the state of the system.
 \end{itemize}
 
-Two design decisions proved useful beyond the single functions. Slow changes are analysed at two frames per second; the stabilisation and the analysis then take about a fifth of the time they
+Two design decisions proved useful beyond the single functions. Slow changes are analysed at two frames per second; the
+stabilisation and the analysis then take about a fifth of the time they
 need at full rate (Section~\ref{sec:cv-perf}). And every measurement carries a state, so that a failed measurement appears as
-``unknown'' and not as a clean tank. When a whole source is lost, its last values remain, so the dashboard also has to check their
+``unknown'' and not as a clean tank. When a whole source is lost, its last values remain, so the dashboard also has to
+check their
 age and the health of the source.
 
 \section{Project Limitations}
 
 \begin{itemize}
-    \item \textbf{Data.} The videos are computer-generated. The photographs are real, but their reference values are estimates by
-    eye. No test on video of a real tank has been made.
-    \item \textbf{Object detection.} The model was trained on pictures of rivers. It missed more than half of the objects in the only clip that contains any, and it can take foam for waste.
+    \item \textbf{Data.} The videos are computer-generated. The photographs are real, but their reference values are
+    visual estimates made by an AI assistant. No test on video of a real tank has been made.
+    \item \textbf{Object detection.} The model was trained on pictures of rivers. It missed more than half of the
+    objects in the only clip that contains any, and it can take foam for waste.
     \item \textbf{Computing power.} Without a graphics card, four sources use almost the whole processor of a laptop, and
     32--49\,\% of the frames are dropped.
     \item \textbf{Light.} Strong sun glare and sky reflections are counted as foam.
-    \item \textbf{Testing.} The delay up to the browser, long operation and failures during operation were not measured with the complete
+    \item \textbf{Testing.} The delay up to the browser, long operation and failures during operation were not measured
+    with the complete
     system. The second version of the dashboard has no automated end-to-end test.
     \item \textbf{Operation.} The backend can run only once at a time, because it keeps part of its state in memory
     (Section~\ref{sec:duy-limitations}).
@@ -49,11 +58,15 @@ The next steps are listed in the order in which they would help most.
     \item \textbf{Video from a real plant}, with a grey card in the view. It is the only way to learn how accurate the system
     is in practice, and every other step depends on it.
     \item \textbf{An object model trained on tanks}, with foam, bubbles and pipes as examples of what is not waste.
-    \item \textbf{More painted masks.} With enough of them, a small segmentation network can be compared with the present rules.
-    \item \textbf{Tests of the whole chain}: automated browser tests against the real backend, the delay from camera to screen, and
+    \item \textbf{More painted masks.} With enough of them, a small segmentation network can be compared with the
+    present rules.
+    \item \textbf{Tests of the whole chain}: automated browser tests against the real backend, the delay from camera to
+    screen, and
     operation over several days with planned failures.
-    \item \textbf{Less computing}, with a graphics card in the container or a lighter detector, so that one computer can serve more
+    \item \textbf{Less computing}, with a graphics card in the container or a lighter detector, so that one computer can
+    serve more
     cameras.
-    \item \textbf{Further signs from the surface}, such as oil films and the structure of the sludge, which industry asked for and
+    \item \textbf{Further signs from the surface}, such as oil films and the structure of the sludge, which industry
+    asked for and
     which need data of their own.
 \end{enumerate}
