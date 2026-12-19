@@ -22,8 +22,8 @@ stores the measurements and merges repeated events into one alert; operators fol
 browser. Foam, colour and overflow use image processing rules that can be explained and adjusted on site; floating objects
 use a trained YOLOv8 detector with tracking.
 
-On eight test clips the foam coverage differs from hand-painted masks by 5.0 percentage points on average (seven masks),
-and from visual estimates of 15 held-out photographs of real tanks by 8.3 points. Both spills in the development clips were
+The mean absolute error of the foam coverage is 5.0 percentage points on seven hand-painted frames, one from each of seven
+generated test clips, and 8.3 points against visual estimates on 15 held-out photographs of real tanks. Both spills in the development clips were
 reported. Object detection is the weakest part: the detector found four of about ten objects in the only clip with
 objects, and the filter in use leaves two of them. In a 12-minute run of the complete system, all 100 events raised by the vision service reached the database. The
 videos are computer-generated, so these results show that the system works as designed, not how it would perform in a
