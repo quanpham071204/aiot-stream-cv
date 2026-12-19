@@ -7,7 +7,7 @@
 % theory, method, worked example, results, limits. Where the numbers come from: docs/report/logs/ and docs/verification.md.
 % =====================================================================================================
 \chapter{Data Streaming and Computer Vision Subsystem}
-\label{ch:cv}
+\label{ch:cv}\label{ch:quan-cv}
 
 \noindent\textit{Pham Anh Quan. Code: repository \texttt{aiot-stream-cv}.}
 
@@ -27,27 +27,27 @@ dashboard belong to the backend and web chapters.
 \small
 \caption{Requirements of the CV subsystem.}
 \label{tab:cv-req}
-\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{10.6cm} l@{}}
+\begin{tabular}{@{}lp{0.72\linewidth}l@{}}
 \toprule
 ID & Requirement & Section \\
 \midrule
-FR1 & Report the foam coverage of each tank surface as a continuous percentage. & \ref{sec:cv-foam} \\
-FR2 & Raise one \texttt{overflow} event per spill, with a snapshot and a short video clip. &
-  \ref{sec:cv-overflow} \\
-FR3 & Raise one \texttt{foreign\_object} event per object floating in the tank. & \ref{sec:cv-objects} \\
-FR4 & Report the water colour as a name and a CIELAB value, stable under a change of light. &
-  \ref{sec:cv-colour} \\
-FR5 & Monitor several tanks, and several spill zones per tank, from one camera. & \ref{sec:cv-tanks} \\
-FR6 & Serve measurements, events, evidence and health over HTTP for the backend. & \ref{sec:cv-events} \\
+FR1 & \raggedright Report the foam coverage of each tank surface as a continuous percentage. & \ref{sec:cv-foam} \tabularnewline
+FR2 & \raggedright Raise one \texttt{overflow} event per spill, with a snapshot and a short video clip. &
+  \ref{sec:cv-overflow} \tabularnewline
+FR3 & \raggedright Raise one \texttt{foreign\_object} event per object floating in the tank. & \ref{sec:cv-objects} \tabularnewline
+FR4 & \raggedright Report the water colour as a name and a CIELAB value, stable under a change of light. &
+  \ref{sec:cv-colour} \tabularnewline
+FR5 & \raggedright Monitor several tanks, and several spill zones per tank, from one camera. & \ref{sec:cv-tanks} \tabularnewline
+FR6 & \raggedright Serve measurements, events, evidence and health over HTTP for the backend. & \ref{sec:cv-events} \tabularnewline
 \midrule
-NFR1 & Analyse 1--2 frames per second per source; run 4 sources on one laptop with under 20\,\% of the
-  frames dropped. & \ref{sec:cv-perf} \\
-NFR2 & Keep the drawn regions on the water when the camera drifts or shakes. & \ref{sec:cv-stab} \\
-NFR3 & A failing analyzer or a lost source must not stop the others, and must never look like a quiet tank. &
-  \ref{sec:cv-quality} \\
-NFR4 & Reproducible results: a fixed test set split by source, every measured number produced by a script. &
-  \ref{sec:cv-data} \\
-NFR5 & Run on a machine without a GPU. & \ref{sec:cv-perf} \\
+NFR1 & \raggedright Analyse 1--2 frames per second per source; run 4 sources on one laptop with under 20\,\% of the
+  frames dropped. & \ref{sec:cv-perf} \tabularnewline
+NFR2 & \raggedright Keep the drawn regions on the water when the camera drifts or shakes. & \ref{sec:cv-stab} \tabularnewline
+NFR3 & \raggedright A failing analyzer or a lost source must not stop the others, and must never look like a quiet tank. &
+  \ref{sec:cv-quality} \tabularnewline
+NFR4 & \raggedright Reproducible results: a fixed test set split by source, every measured number produced by a script. &
+  \ref{sec:cv-data} \tabularnewline
+NFR5 & \raggedright Run on a machine without a GPU. & \ref{sec:cv-perf} \tabularnewline
 \bottomrule
 \end{tabular}
 \end{table}
@@ -108,18 +108,17 @@ not hold up the others. The numbers are the steps of Table~\ref{tab:cv-steps}.}
 \small
 \caption{The steps of the pipeline.}
 \label{tab:cv-steps}
-\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{3.4cm}
->{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}p{3.2cm}@{}}
+\begin{tabular}{@{}lp{0.15\linewidth}p{0.21\linewidth}p{0.24\linewidth}p{0.21\linewidth}@{}}
 \toprule
  & Step & Input & Output & Built on \\
 \midrule
-1 & Stream & camera, network stream (RTSP) or file & frame with capture time & bounded queue \\
-2 & Stabilisation & frame & frame on the grid of the first one & ORB, RANSAC \\
-3 & Foam & stabilised frame & coverage in \%, foam mask & HSV, Otsu, top-hat \\
-4 & Water colour & frame, foam mask & colour name, $L^*a^*b^*$ & CIELAB, von Kries \\
-5 & Overflow & frame & alarm state, event & background reference, hysteresis \\
-6 & Foreign objects & frame, foam mask & tracks, event & YOLOv8, ByteTrack \\
-7 & Events and API & events, recent frames & log, snapshot, clip, JSON & append-only log \\
+1 & \raggedright Stream & \raggedright camera, network stream (RTSP) or file & \raggedright frame with capture time & \raggedright bounded queue \tabularnewline
+2 & \raggedright Stabilisation & \raggedright frame & \raggedright frame on the grid of the first one & \raggedright ORB, RANSAC \tabularnewline
+3 & \raggedright Foam & \raggedright stabilised frame & \raggedright coverage in \%, foam mask & \raggedright HSV, Otsu, top-hat \tabularnewline
+4 & \raggedright Water colour & \raggedright frame, foam mask & \raggedright colour name, $L^*a^*b^*$ & \raggedright CIELAB, von Kries \tabularnewline
+5 & \raggedright Overflow & \raggedright frame & \raggedright alarm state, event & \raggedright background reference, hysteresis \tabularnewline
+6 & \raggedright Foreign objects & \raggedright frame, foam mask & \raggedright tracks, event & \raggedright YOLOv8, ByteTrack \tabularnewline
+7 & \raggedright Events and API & \raggedright events, recent frames & \raggedright log, snapshot, clip, JSON & \raggedright append-only log \tabularnewline
 \bottomrule
 \end{tabular}
 \end{table}
@@ -163,7 +162,7 @@ is.
 \small
 \caption{Development and test clips.}
 \label{tab:cv-split}
-\begin{tabular}{@{}llp{10.9cm}@{}}
+\begin{tabular}{@{}llp{0.7\linewidth}@{}}
 \toprule
 Set & Clips & Content \\
 \midrule
@@ -237,12 +236,12 @@ $N=4$ frames. When a fifth arrives the oldest is thrown away and counted in \tex
   slot/.style={draw, minimum width=11mm, minimum height=8mm, fill=blue!8, font=\scriptsize},
   arr/.style={-{Stealth[length=2mm]}, thick}]
   \node[box] (cam) {Camera or file\\{\scriptsize $\lambda$ frames/s}};
-  \node[box, right=8mm of cam] (rd) {Reading thread\\{\scriptsize adds capture time}};
-  \node[slot, right=10mm of rd] (s4) {$k{+}3$};
+  \node[box, right=6.5mm of cam] (rd) {Reading thread\\{\scriptsize adds capture time}};
+  \node[slot, right=7.5mm of rd] (s4) {$k{+}3$};
   \node[slot, right=1mm of s4] (s3) {$k{+}2$};
   \node[slot, right=1mm of s3] (s2) {$k{+}1$};
   \node[slot, right=1mm of s2] (s1) {$k$};
-  \node[box, right=10mm of s1] (pl) {Pipeline thread\\{\scriptsize $\mu$ frames/s}};
+  \node[box, right=7.5mm of s1] (pl) {Pipeline thread\\{\scriptsize $\mu$ frames/s}};
   \draw[arr] (cam) -- (rd);
   \draw[arr] (rd) -- (s4);
   \draw[arr] (s1) -- (pl);
@@ -562,7 +561,7 @@ and 0.98 at 2.
 
 \begin{table}[H]
 \centering
-\small\setlength{\tabcolsep}{3.3pt}
+\footnotesize\setlength{\tabcolsep}{3pt}
 \caption{Foam coverage on the test set with every frame analysed, without and with the surface refinement
 (13/12/2026). MAE and largest error in points over six labels per clip (the hand mask replaces the
 visual label at 6.5\,s). Coverage and IoU are those of the hand mask at 6.5\,s.}
@@ -761,7 +760,7 @@ moves by 0.2--0.4 and always keeps its name (Table~\ref{tab:cv-colour}, Figure~\
  & No reference & Wall as reference \\
 \midrule
 Correct name under the recorded light & 7 of 8 & 7 of 8 \\
-Mean $\Delta E_{76}$ under another light (range over the five lights) & 7.5--11.7 & \textbf{0.2--0.4} \\
+Mean $\Delta E_{76}$ under another light (range over five) & 7.5--11.7 & \textbf{0.2--0.4} \\
 Same name under another light & 15--83\,\% & \textbf{100\,\%} \\
 \bottomrule
 \end{tabular}
@@ -946,9 +945,15 @@ tracker alone only one track was confirmed, for 0.5\,s, and the zone rule asks f
 for new tracks: after the first frame, ByteTrack keeps a new track only if the next analysed frame holds a free,
 confident box for which the overlap (IoU) times the confidence reaches 0.3. Half a second later the object has moved
 and turned; the one pair that passed had an overlap of 0.58 and a product of 0.30, just enough. The detector therefore
-runs
-as often as
-the computer allows, while the analyzers stay at 2.
+needs a higher rate than the analyzers. In the experiments of this report it runs as often as the computer allows,
+while the analyzers stay at 2.
+
+\paragraph{The rate for the demonstration.} Running every detector at full speed wastes the processor on tanks without
+objects, so \texttt{detect\_fps} is set per source: 8 on clip~4 and 2 on the other three. One live run of about 200\,s
+was made per setting, with the clips repeating. This setting gave 12 events on clip~4, against 6 with 5 detections per
+second on every source and 4 with 12 on clip~4, where the saturated processor reached only about 7. No run gave an
+object event on the other three clips. These are events, not objects: the same bag returns each time the video
+repeats.
 
 \paragraph{Limits.} This is the weakest step. The model misses most of the objects and takes foam for waste. The
 thresholds were not tuned further on these few cases; the lasting solution is a model trained on tank pictures, with
@@ -979,16 +984,16 @@ annotated video in memory as JPEG pictures. When an event fires, a snapshot is s
 \end{small}
 \end{minipage}
 
-\paragraph{Interface.} Table~\ref{tab:cv-api} lists the routes. The fields are fixed in
+\paragraph{Interface.} Table~\ref{tab:cv-api} lists the routes. The fields are fixed in the file
 \texttt{docs/data-contract.md}, which the backend and the dashboard build on. One rule of that contract deserves
-emphasis: a value whose \texttt{status} is not \texttt{ok} means \emph{unknown}. A dashboard must never show it as 0\,\% foam or as ``no overflow''. When a camera is lost its last values also stay in \texttt{/observations}, so their time and \texttt{/health} must be checked.
+emphasis: a value whose \texttt{status} is not \texttt{ok} means \emph{unknown}. A dashboard must never show it as 0\,\% foam or as ``no overflow''. When a camera is lost, \texttt{/observations} keeps its last values, so their time and \texttt{/health} must be checked.
 
 \begin{table}[htbp]
 \centering
 \small
 \caption{Main HTTP routes of the CV service.}
 \label{tab:cv-api}
-\begin{tabular}{@{}p{5.6cm}p{9.7cm}@{}}
+\begin{tabular}{@{}p{0.33\linewidth}p{0.61\linewidth}@{}}
 \toprule
 Route & Content \\
 \midrule
@@ -1159,7 +1164,7 @@ the question of what can fail, and gives each failure a defined result (Table~\r
 \small
 \caption{Failures and the designed behaviour. Each row is covered by automated tests.}
 \label{tab:cv-fail}
-\begin{tabular}{@{}p{4.4cm}p{10.9cm}@{}}
+\begin{tabular}{@{}p{0.25\linewidth}p{0.69\linewidth}@{}}
 \toprule
 What fails & What the system does \\
 \midrule
@@ -1200,21 +1205,21 @@ Table~\ref{tab:cv-status} compares the results with the requirements of Section~
 \small
 \caption{Status of the requirements.}
 \label{tab:cv-status}
-\begin{tabular}{@{}p{2.6cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{9.9cm}@{}}
+\begin{tabular}{@{}lp{0.15\linewidth}p{0.58\linewidth}@{}}
 \toprule
 ID & Status & Evidence and what is missing \\
 \midrule
-FR1 foam & met on test video & Error 5.0 points against 7 hand masks, 5.6 against all labels, 8.3 on 15 held-out real photos. Weak under glare and reflections. \\
-FR2 overflow & met on dev video & 2 of 2 spills, each with picture and video clip; no false alarm on 2 clips. No spill in the test set. \\
-FR3 objects & partly met & 4 of about 10 objects found, 2 after the foam filter (one twice); 2 false events on 8 test clips, 1 at 2 frames per second. \\
-FR4 colour & met in simulation & Right name on 7 of 8 clips; stable under simulated light only with a reference region. \\
-FR5 tanks & met & Checked on a divided clip, not on two real tanks. \\
-FR6 interface & met & Contract and tests; used by the backend of the project. \\
-NFR1 rate & partly met & At 2 frames per second three of four sources are under 20\,\% in the first series, two of four on a busier computer. \\
-NFR2 camera & met on one clip & Pan and zoom on clip~10; no parallax. \\
-NFR3 failures & met & Table~\ref{tab:cv-fail}. \\
-NFR4 reproducible & met & Fixed split, scripts and stored logs. Labels, the moment a spill arrives and the count of distinct objects were read by eye. The clips are not fully blind. The 29 photos and the model weights are not in the repository. \\
-NFR5 no GPU & partly met & Four sources with the GPU hidden: no errors, all overflows reported; median drop 12--40\,\%, and fewer object events. Not tried on a computer without a GPU. \\
+FR1 foam & \raggedright met on test video & \raggedright Error 5.0 points against 7 hand masks, 5.6 against all labels, 8.3 on 15 held-out real photos. Weak under glare and reflections. \tabularnewline
+FR2 overflow & \raggedright met on dev video & \raggedright 2 of 2 spills, each with picture and video clip; no false alarm on 2 clips. No spill in the test set. \tabularnewline
+FR3 objects & \raggedright partly met & \raggedright 4 of about 10 objects found, 2 after the foam filter (one twice); 2 false events on 8 test clips, 1 at 2 frames per second. \tabularnewline
+FR4 colour & \raggedright met in simulation & \raggedright Right name on 7 of 8 clips; stable under simulated light only with a reference region. \tabularnewline
+FR5 tanks & \raggedright met & \raggedright Checked on a divided clip, not on two real tanks. \tabularnewline
+FR6 interface & \raggedright met & \raggedright Contract and tests; used by the backend of the project. \tabularnewline
+NFR1 rate & \raggedright partly met & \raggedright At 2 frames per second three of four sources are under 20\,\% in the first series, two of four on a busier computer. \tabularnewline
+NFR2 camera & \raggedright met on one clip & \raggedright Pan and zoom on clip~10; no parallax. \tabularnewline
+NFR3 failures & \raggedright met & \raggedright Table~\ref{tab:cv-fail}. \tabularnewline
+NFR4 reproducible & \raggedright met & \raggedright Fixed split, scripts and stored logs. Labels, the moment a spill arrives and the count of distinct objects were read by eye. The clips are not fully blind. The 29 photos and the model weights are not in the repository. \tabularnewline
+NFR5 no GPU & \raggedright partly met & \raggedright Four sources with the GPU hidden: no errors, all overflows reported; median drop 12--40\,\%, and fewer object events. Not tried on a computer without a GPU. \tabularnewline
 \bottomrule
 \end{tabular}
 \end{table}
