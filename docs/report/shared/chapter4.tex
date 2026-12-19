@@ -112,8 +112,8 @@ Table~\ref{tab:eval-cv} summarises Section~\ref{ch:quan-cv}, where the methods a
 The foam measurement is good enough to follow a trend and to compare with a threshold chosen with some margin. How small
 a change between two readings can be detected was not measured, so differences of a few points should not be
 interpreted. The detector shows that the path from an object to an alert works, but it
-misses more than half of the objects and cannot be relied on. The data and training of the object model are the subject of
-Section~\ref{ch:dat-model}.
+misses more than half of the objects and cannot be relied on. Its weights come from a first training on public pictures of rivers
+(Section~\ref{sec:cv-objects}); it has not been trained on pictures of tanks.
 
 \section{Backend and Integration Evaluation}
 
