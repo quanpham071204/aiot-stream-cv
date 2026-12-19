@@ -81,6 +81,8 @@ correction of the displayed frame rate. The vision service analysed 2 frames per
 the detector ran on at most 8 frames per second for clip~4 and 2 for the others. During ten of the twelve minutes a
 script read
 the state of the backend about every 17 seconds. Afterwards the identifier of every event written by the vision service was matched with the records in the database.
+Two small corrections of the backend, for gaps in the foam readings and for the error message of the worker, were merged
+after this run. They have tests of their own.
 
 \section{Computer Vision Evaluation}
 
@@ -117,7 +119,7 @@ misses more than half of the objects and cannot be relied on. Its weights come f
 
 \section{Backend and Integration Evaluation}
 
-The backend was tested on two levels (Section~\ref{sec:duy-testing}). All 16 automated tests pass; they run on a real
+The backend was tested on two levels (Section~\ref{sec:duy-testing}). All 18 automated tests pass; they run on a real
 PostgreSQL database and concentrate on the merging of repeated events and on the rule for high foam. All 18 checks of the
 running system through its public interface gave the expected answer, including a wrong password, a missing
 protection token and the reuse of an access token after logout.
@@ -158,7 +160,7 @@ three, and only water in the other three.
 
 \section{Frontend and End-to-End Evaluation}
 
-The dashboard (Section~\ref{ch:ngoc-frontend}) was opened in a browser during the run of the complete system and checked by hand. Signing in worked,
+The dashboard (Section~\ref{ch:ngoc-frontend-v2}) was opened in a browser during the run of the complete system and checked by hand. Signing in worked,
 the overview
 showed all four tanks with picture, foam coverage, colour and overflow state, and the alert page listed the three merged
 alerts with
