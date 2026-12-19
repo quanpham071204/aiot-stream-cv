@@ -182,9 +182,7 @@ models are trained and tested on open water. None of the work we found deals wit
 \section{Summary}
 
 Table~\ref{tab:related} compares the approaches. The choice for this project follows from the data. Training a segmentation network such as U-Net~\cite{unet}, or adapting a large one such as SAM2, needs labelled pictures of the
-target scene, and the team has only seven painted masks and 29 photographs. Using SAM2 without any training was not tested here. Foam, colour and overflow are therefore measured with rules whose thresholds have a visible meaning. Only
-floating
-objects, for which no rule exists, use a trained network. What this project adds is the combination: four measurements
+target scene, and the team has only seven painted masks and 29 photographs. Using SAM2 without any training was not tested here. Foam, colour and overflow are therefore measured with rules whose thresholds have a visible meaning. Floating waste varies too much in colour and shape for such a rule, so a trained detector is used for it. What this project adds is the combination: four measurements
 from one video, an
 explicit state for ``unknown'', and the path to an operator's dashboard.
 

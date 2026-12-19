@@ -23,7 +23,7 @@ Figure~\ref{fig:coverage} shows which test covers which part of this path.
         \draw[span] (-1.2,-1.2) -- node[lab] {Vision tests} (4.95,-1.2);
         \draw[span] (6.3,-1.2) -- node[lab] {Backend} (8.7,-1.2);
         \draw[span] (10.05,-1.2) -- node[lab] {Browser} (12.45,-1.2);
-        \draw[span] (-1.2,-2.0) -- node[lab] {Run of the complete system, events compared by number} (8.7,-2.0);
+        \draw[span] (-1.2,-2.0) -- node[lab] {Run of the complete system, events matched by identifier} (8.7,-2.0);
         \draw[span] (-1.2,-2.8) -- node[lab] {Same run, dashboard checked by hand} (12.45,-2.8);
     \end{tikzpicture}
     \caption{The path from video to operator and the tests that cover it. The browser tests belong to the first dashboard.}
@@ -80,9 +80,7 @@ vision service and both versions of the web frontend. The software was the team'
 correction of the displayed frame rate. The vision service analysed 2 frames per second for foam, colour and overflow;
 the detector ran on at most 8 frames per second for clip~4 and 2 for the others. During ten of the twelve minutes a
 script read
-the state of the backend about every 17 seconds. Afterwards the list of events written by the vision service was
-compared, number by
-number, with the content of the database.
+the state of the backend about every 17 seconds. Afterwards the identifier of every event written by the vision service was matched with the records in the database.
 
 \section{Computer Vision Evaluation}
 
@@ -186,9 +184,7 @@ instead of queued, but the picture is less smooth and a very short disturbance c
 used 1.8--2.4\,GiB of memory. The other services together needed well below one processor in the median. In this
 configuration the vision service is therefore the limit. Other hardware was not compared under the same load.
 
-\paragraph{Update rate.} The database received 188--191 foam readings per tank in the 12 minutes. Divided by the running
-time this is about one every
-3.7\,s, against
+\paragraph{Update rate.} In about 700\,s the database stored 188--191 foam readings per tank, or about one every 3.7\,s, against
 about 3.05\,s in the test of the backend on the other laptop. The two tests ran on different computers and do not show the cause of the difference. At each of the 35 checks the backend, the database and the vision
 service reported that they were working, and no error was recorded.
 
@@ -202,7 +198,8 @@ days, were not tested with the complete system.
 
 \section{Discussion}
 
-\paragraph{What works well.} The path from video to alert is complete, and it lost no event in the test. A measurement
+\paragraph{What works well.} The path from video to alert is complete: every event raised by the vision service was stored. This does not mean that every
+object in the video was detected. A measurement
 that fails is reported as unknown and never as zero. Foam, colour and overflow can be explained step by step, which
 makes it possible to
 adjust them on site without new training data.
